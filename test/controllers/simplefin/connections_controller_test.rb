@@ -70,6 +70,12 @@ class Simplefin::ConnectionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "SimpleFIN refresh enqueued.", flash[:notice]
   end
 
+  test "refresh returns to the dashboard when started from there" do
+    post refresh_simplefin_connection_url, headers: { "HTTP_REFERER" => dashboard_url }
+
+    assert_redirected_to dashboard_url
+  end
+
   test "should return 404 when refreshing without connection" do
     @simplefin_connection.destroy!
 

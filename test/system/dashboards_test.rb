@@ -48,6 +48,26 @@ class DashboardsTest < ApplicationSystemTestCase
     assert_link "View all transactions", href: transactions_path
   end
 
+  test "a stale connection can be refreshed from the dashboard" do
+    user = users(:one)
+    user.lunchflow_connection.update!(error: "Invalid API key", refreshed_at: 1.hour.ago)
+    user.simplefin_connection.update!(refreshed_at: 5.days.ago)
+    sign_in_as(user)
+
+    within("section", text: "Needs attention") do
+      within(".dashboard__attention-item", text: "Lunch Flow: Invalid API key") do
+        assert_no_button "Refresh now"
+      end
+      within(".dashboard__attention-item", text: "SimpleFIN was last refreshed 5 days ago") do
+        assert_selector "button[aria-label='Refresh SimpleFIN now']"
+        click_button "Refresh now"
+      end
+    end
+
+    assert_text "SimpleFIN refresh enqueued."
+    assert_current_path dashboard_path
+  end
+
   test "a user with nothing to fix sees that everything is in sync" do
     user = User.create!(email: "clean@example.com", password: "password123")
     user.accounts.create!(name: "Checking", kind: :asset, currency: currencies(:usd))

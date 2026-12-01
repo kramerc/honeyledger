@@ -30,7 +30,7 @@ class Simplefin::ConnectionsController < ApplicationController
 
   def refresh
     @simplefin_connection.refresh
-    redirect_to integrations_path, notice: "SimpleFIN refresh enqueued."
+    redirect_back_or_to integrations_path, notice: "SimpleFIN refresh enqueued."
   end
 
   def destroy

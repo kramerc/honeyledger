@@ -11,9 +11,18 @@ class Dashboard
     "DISCONNECTED" => "is disconnected"
   }.freeze
 
-  AttentionItem = Data.define(:message, :path, :severity) do
+  # A stale connection also carries a refresh_path for its "Refresh now" button.
+  AttentionItem = Data.define(:message, :path, :severity, :refresh_path, :refresh_label) do
+    def initialize(message:, path:, severity:, refresh_path: nil, refresh_label: nil)
+      super
+    end
+
     def error?
       severity == :error
+    end
+
+    def refreshable?
+      refresh_path.present?
     end
   end
 
@@ -80,7 +89,7 @@ class Dashboard
       if connection.errlist.any?
         items << error("SimpleFIN reported #{pluralize(connection.errlist.size, "error")} on its last refresh")
       end
-      items << stale_notice("SimpleFIN", connection) if stale?(connection)
+      items << stale_notice("SimpleFIN", connection, refresh_simplefin_connection_path) if stale?(connection)
       items
     end
 
@@ -96,7 +105,7 @@ class Dashboard
         name = lunchflow_account.name.presence || lunchflow_account.institution_name.presence || "##{lunchflow_account.remote_id}"
         items << error("Lunch Flow account #{name} #{LUNCHFLOW_PROBLEM_STATUSES.fetch(lunchflow_account.status)}")
       end
-      items << stale_notice("Lunch Flow", connection) if stale?(connection)
+      items << stale_notice("Lunch Flow", connection, refresh_lunchflow_connection_path) if stale?(connection)
       items
     end
 
@@ -105,7 +114,7 @@ class Dashboard
       user.blockchain_connections.order(:name, :id).flat_map do |connection|
         items = []
         items << error("#{connection.name}: #{connection.error}") if connection.error.present?
-        items << stale_notice(connection.name, connection) if stale?(connection)
+        items << stale_notice(connection.name, connection, refresh_blockchain_connection_path(connection)) if stale?(connection)
         items
       end
     end
@@ -129,21 +138,22 @@ class Dashboard
       (connection.refreshed_at || connection.updated_at) < STALE_AFTER.ago
     end
 
-    def stale_notice(name, connection)
-      if connection.refreshed_at.nil?
-        notice("#{name} has never been refreshed")
+    def stale_notice(name, connection, refresh_path)
+      message = if connection.refreshed_at.nil?
+        "#{name} has never been refreshed"
       else
         days = ((Time.current - connection.refreshed_at) / 1.day).floor
-        notice("#{name} was last refreshed #{pluralize(days, "day")} ago")
+        "#{name} was last refreshed #{pluralize(days, "day")} ago"
       end
+      notice(message, refresh_path: refresh_path, refresh_label: "Refresh #{name} now")
     end
 
     def error(message)
       AttentionItem.new(message: message, path: integrations_path, severity: :error)
     end
 
-    def notice(message)
-      AttentionItem.new(message: message, path: integrations_path, severity: :notice)
+    def notice(message, **refresh)
+      AttentionItem.new(message: message, path: integrations_path, severity: :notice, **refresh)
     end
 
     def pluralize(count, word)

@@ -10,6 +10,9 @@
         <% @dashboard.attention_items.each do |item| %>
           <li class="<%= class_names("dashboard__attention-item", "dashboard__attention-item--error": item.error?) %>">
             <%= link_to item.message, item.path %>
+            <% if item.refreshable? %>
+              <%= button_to "Refresh now", item.refresh_path, class: "dashboard__attention-action", "aria-label": item.refresh_label %>
+            <% end %>
           </li>
         <% end %>
       </ul>

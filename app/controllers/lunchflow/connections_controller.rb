@@ -23,7 +23,7 @@ class Lunchflow::ConnectionsController < ApplicationController
 
   def refresh
     @lunchflow_connection.refresh
-    redirect_to integrations_path, notice: "Lunch Flow refresh enqueued."
+    redirect_back_or_to integrations_path, notice: "Lunch Flow refresh enqueued."
   end
 
   def destroy

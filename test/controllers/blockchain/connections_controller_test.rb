@@ -131,6 +131,12 @@ class Blockchain::ConnectionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to integrations_url
   end
 
+  test "refresh returns to the dashboard when started from there" do
+    post refresh_blockchain_connection_url(blockchain_connections(:xpub_wallet)), headers: { "HTTP_REFERER" => dashboard_url }
+
+    assert_redirected_to dashboard_url
+  end
+
   test "destroy removes the wallet" do
     assert_difference "Blockchain::Connection.count", -1 do
       delete blockchain_connection_url(blockchain_connections(:xpub_wallet))
