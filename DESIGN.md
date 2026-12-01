@@ -78,10 +78,10 @@ Transitions only answer the user (hover, open, close) and stay short: 0.1–0.2s
 
 ### Tables
 
-The main data tables (transactions, accounts, passkeys) are CSS grids of `.row` elements: one grid template per table, cells as `div`s, header row first, collapsing to cards or phone rows below their breakpoint. The rules below describe those. Integrations, Import Rules (the list and its previews), and the CSV import screens use native `<table>` markup; that is fine as it is and doesn't need converting, though a new data table that collapses on phones should use the grid pattern.
+The main data tables (transactions, accounts, passkeys) are CSS grids of `.row` elements: one grid template per table, cells as `div`s, header row first, collapsing to cards or phone rows below their breakpoint. The rules below describe those. The dashboard and integrations tables are native `<table>` markup that takes the same treatment from the shared `.data-table` class (below). Import Rules (the list and its previews) and the CSV import screens are native tables without it yet (issue 382). Native tables don't need converting to the grid pattern, though a new data table that collapses on phones should use it.
 
 - Header row (`.row.header`): `--honey-pale` background; text the same as a cell (`--bark-medium` at `0.875rem`, which the cell rule sets) but weight 600 with `0.02em` letter spacing; title case. Header cells keep the cells' dividers. Sticky on the transactions table. Header text is not `--accent-text` and not `0.75rem`; those are for form labels.
-- Native `<table>` headers that should read as one of these tables (the dashboard's) set the same values on `th` directly: `--honey-pale` background, `--bark-medium`, `0.875rem`, weight 600, `0.02em` letter spacing, and the cells' `7px 10px` padding. Their `th` and `td` take the same 1px right and bottom `--divider` borders as grid cells, dropped on the last column and the last row, where the wrapper's own border takes over. Body rows take the same desktop hover.
+- Native tables (`tables.css`): wrap the table in `.data-table-wrap` (the 8px-radius `--divider` box, which scrolls the table sideways rather than widening the page; add `.data-table-wrap--fit` for a few short columns that should size to their content), give the `<table>` `.data-table`, and put the header row in `<thead>`. That applies the header, cell, divider, and desktop-hover rules here, with the dividers dropped along the wrapper's own border; `.numeric` and `.nowrap` work on its cells. Page stylesheets add only column widths and phone behaviour, never their own copy of these rules.
 - Cells: 1px right and bottom `--divider` borders, `--bark-medium` text at `0.875rem`.
 - Row hover (desktop only): `--honey-light` background.
 - Long text (description, account names): one line with an ellipsis, the full text in `title`.
@@ -92,7 +92,7 @@ The main data tables (transactions, accounts, passkeys) are CSS grids of `.row` 
 ### Links and action clusters
 
 - Two or more inline text links on one line are separated by a literal ` | `.
-- Two or more buttons (or a link mixed with a `button_to`) sit in a flex container with a small gap and no delimiter; `app/views/integrations/show.html.erb` is the reference.
+- Two or more buttons (or a link mixed with a `button_to`) sit in a flex container with a small gap and no delimiter; in a table cell that is `.table-actions` on a `div` or `form` inside the `td` (never the `td` itself, which would lose its borders). `app/views/integrations/show.html.erb` is the reference.
 - No middots, bullets, or slashes as separators, and no `→` appended to link text.
 
 ### Icons
@@ -123,6 +123,8 @@ The selection bar's buttons (`.selection-bar__btn`, in `transactions.css`) are t
 - **Secondary:** an outlined button: transparent with a `--divider` border and `--bark-medium` text, hover `--honey-light`. In the transactions edit form, Cancel carries its own `--cream` fill and, on hover, a `--field-border` border with a `--honey-pale` fill, because the row behind it is often honey-tinted.
 - **Danger:** `--color-error` fill, white text.
 
+**In-table buttons** (`.table-action`, in `tables.css`) are the same set at `0.8rem` for native-table cells: secondary by default, `--primary` for the action that adds or connects something (Connect, Add wallet, Link), and `--danger-text` (`--color-negative` text on the secondary button) for one that removes something (Disconnect, Remove, Unlink). A select beside them takes `.table-select`: `--cream` fill, `--divider` border, and a `--honey` border on hover and focus. The integrations page is the reference.
+
 In forms, the confirming action is primary and Cancel is secondary, at the same size; give the primary a transparent 1px border so the two match in height. On phones they keep these styles.
 
 **Icon form actions.** In the transactions table's form rows, Create, Save, and Cancel are square icon buttons (`.form-action`, `--primary` / `--secondary`) at `--action-button-size` (the edit fields' height, in rem; the column is sized from the same value) on desktop, so the Actions column stays narrow: `plus` for Create, `check` for Save, `x` for Cancel. Each keeps its word in a `.form-action__label` span, which is the accessible name (visually hidden on desktop), and a matching `title` for the tooltip. Below 1024px the icon hides and the word shows, so phones keep worded buttons. Enter submits and Escape cancels, as before.
@@ -150,6 +152,7 @@ Rules that came with it:
 - **Status badges** (`.excluded-badge`, `.merged-badge`): outlined, 3px radius, beside the type. Merged is a link in the row that toggles the merged details; it is plain text in the edit form.
 - **Status markers** (`.marker`): a parenthetical flag beside a value, such as an aggregator account's "(stale)" or "(missing)" currency, in `--accent-text` with a `title` that explains it.
 - **Inline errors** (`.text-error`): an error message shown as plain text rather than a panel, such as a CSV import's "Error" and "Preview error", the error beside an import's state in the imports list, and a Lunch Flow account's ERROR or DISCONNECTED status, in `--text-error`. Never colour error text with a literal such as `red`.
+- **Healthy status** (`.text-positive`): the counterpart for a status word that means all is well, such as a Lunch Flow account's ACTIVE, in `--color-positive`. The word carries the meaning; the colour only echoes it.
 
 ### Forms
 

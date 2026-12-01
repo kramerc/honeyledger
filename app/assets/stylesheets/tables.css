@@ -1,0 +1,154 @@
+/* Native <table> data tables styled like the accounts and transactions
+   grid tables (DESIGN.md, Tables). Wrap the table in .data-table-wrap,
+   give it .data-table, and put the header row in <thead>. Used by the
+   dashboard and the integrations page. */
+
+/* Tables scroll inside their own box rather than widening the page.
+   position: relative makes the box the containing block of absolutely
+   positioned content such as .sr-only labels, so the overflow clips
+   them too; otherwise they escape it and widen the page on phones. */
+.data-table-wrap {
+  position: relative;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+/* Few short columns: size to the content instead of spanning the page. */
+.data-table-wrap--fit {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.data-table th {
+  background-color: var(--honey-pale);
+  color: var(--bark-medium);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  padding: 7px 10px;
+}
+
+.data-table td {
+  color: var(--bark-medium);
+  padding: 7px 10px;
+}
+
+/* Grid lines like the grid tables: every cell has a right and bottom
+   divider, except along the wrapper's own border. */
+.data-table th,
+.data-table td {
+  border-right: 1px solid var(--divider);
+  border-bottom: 1px solid var(--divider);
+}
+
+.data-table tr > :last-child {
+  border-right: 0;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Row hover on desktop only, as on the grid tables. */
+@media (min-width: 768px) {
+  .data-table tbody tr:hover {
+    background-color: var(--honey-light);
+  }
+}
+
+.data-table .numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.data-table .nowrap {
+  white-space: nowrap;
+}
+
+/* A cell's buttons, or a form's controls, side by side with a small gap
+   and no delimiter. Goes on a div or form inside the cell, never on the
+   td itself: a flex td loses its place in the table and its borders. */
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.table-actions form.button_to {
+  margin: 0;
+}
+
+/* In-table buttons (DESIGN.md, Buttons): secondary by default. */
+.table-action {
+  padding: 3px 10px;
+  border: 1px solid var(--divider);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--bark-medium);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.table-action:hover {
+  background: var(--honey-light);
+}
+
+.table-action--primary {
+  border-color: transparent;
+  background: var(--honey-dark);
+  color: white;
+}
+
+.table-action--primary:hover {
+  background: var(--honey);
+}
+
+/* Destructive actions read red, like a Delete action. */
+.table-action--danger-text {
+  color: var(--color-negative);
+}
+
+.table-action:focus-visible,
+.table-select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--honey) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.table-select {
+  padding: 3px 6px;
+  border: 1px solid var(--divider);
+  border-radius: 4px;
+  background: var(--cream);
+  color: var(--bark-medium);
+  font-family: inherit;
+  font-size: 0.8rem;
+  transition: border-color 0.15s;
+}
+
+.table-select:hover,
+.table-select:focus {
+  border-color: var(--honey);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-action,
+  .table-select {
+    transition: none;
+  }
+}

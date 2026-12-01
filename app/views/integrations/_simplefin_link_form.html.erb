@@ -1,21 +1,13 @@
 <% if sf_account.unlinked? %>
-  <%= form_with model: sf_account, url: link_simplefin_account_path(sf_account), method: :post do |form| %>
+  <%= form_with model: sf_account, url: link_simplefin_account_path(sf_account), method: :post, class: "table-actions" do |form| %>
     <%= form.label :ledger_account_id, "Account to link", class: "sr-only" %>
-    <span>
-      <%= form.select :ledger_account_id, grouped_account_options_for_select(linkable_accounts, Account.kinds.keys), { include_blank: "Not linked" } %>
-    </span>
-    <span>
-      <%= form.submit "Link", "aria-label": "Link SimpleFIN account" %>
-    </span>
-    <span>
-      <%= link_to "Import", new_account_path(simplefin_account_id: sf_account.id) %>
-    </span>
+    <%= form.select :ledger_account_id, grouped_account_options_for_select(linkable_accounts, Account.kinds.keys), { include_blank: "Not linked" }, { class: "table-select" } %>
+    <%= form.submit "Link", class: "table-action table-action--primary", "aria-label": "Link SimpleFIN account" %>
+    <%= link_to "Import", new_account_path(simplefin_account_id: sf_account.id) %>
   <% end %>
 <% else %>
-  <%= form_with model: sf_account, url: unlink_simplefin_account_path(sf_account), method: :delete, data: { turbo_confirm: "Are you sure you want to unlink this account?" } do |form| %>
+  <%= form_with model: sf_account, url: unlink_simplefin_account_path(sf_account), method: :delete, class: "table-actions", data: { turbo_confirm: "Are you sure you want to unlink this account?" } do |form| %>
     <span><%= sf_account.ledger_account.name %></span>
-    <span>
-      <%= form.submit "Unlink", "aria-label": "Unlink SimpleFIN account" %>
-    </span>
+    <%= form.submit "Unlink", class: "table-action table-action--danger-text", "aria-label": "Unlink SimpleFIN account" %>
   <% end %>
 <% end %>
