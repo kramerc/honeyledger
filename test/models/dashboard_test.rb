@@ -135,6 +135,30 @@ class DashboardTest < ActiveSupport::TestCase
     end
   end
 
+  test "a stale connection offers a refresh of that connection" do
+    travel_to Time.zone.local(2026, 11, 27, 12) do
+      @user.create_simplefin_connection!(demo: true, url: "https://example.com", refreshed_at: 5.days.ago)
+      @user.create_lunchflow_connection!(api_key: "key", refreshed_at: 4.days.ago)
+      wallet = @user.blockchain_connections.create!(chain: "bitcoin", name: "Cold storage",
+        identifier: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4", refreshed_at: 4.days.ago)
+
+      items = @dashboard.attention_items
+      assert_equal [ refresh_simplefin_connection_path, refresh_lunchflow_connection_path, refresh_blockchain_connection_path(wallet) ],
+        items.map(&:refresh_path)
+      assert_equal [ "Refresh now: SimpleFIN", "Refresh now: Lunch Flow", "Refresh now: Cold storage" ], items.map(&:refresh_label)
+      assert items.all?(&:refreshable?)
+    end
+  end
+
+  test "errors and unlinked accounts offer no refresh" do
+    connection = @user.create_lunchflow_connection!(api_key: "key", refreshed_at: 1.hour.ago, error: "Invalid API key")
+    connection.accounts.create!(remote_id: 1, name: "Current", status: "ACTIVE", last_seen_at: 1.hour.ago)
+
+    items = @dashboard.attention_items
+    assert_equal 2, items.size
+    assert items.none?(&:refreshable?)
+  end
+
   test "a connection refreshed just inside three days is not stale" do
     travel_to Time.zone.local(2026, 11, 27, 12) do
       @user.create_simplefin_connection!(demo: true, url: "https://example.com", refreshed_at: Dashboard::STALE_AFTER.ago + 1.minute)

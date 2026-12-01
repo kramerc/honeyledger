@@ -48,6 +48,43 @@ class DashboardsTest < ApplicationSystemTestCase
     assert_link "View all transactions", href: transactions_path
   end
 
+  test "a stale connection can be refreshed from the dashboard" do
+    user = users(:one)
+    user.lunchflow_connection.update!(error: "Invalid API key", refreshed_at: 1.hour.ago)
+    user.simplefin_connection.update!(refreshed_at: 5.days.ago)
+    sign_in_as(user)
+
+    within("section", text: "Needs attention") do
+      within(".dashboard__attention-item", text: "Lunch Flow: Invalid API key") do
+        assert_no_button "Refresh now"
+      end
+      within(".dashboard__attention-item", text: "SimpleFIN was last refreshed 5 days ago") do
+        assert_selector "button[aria-label='Refresh now: SimpleFIN']"
+        click_button "Refresh now"
+      end
+    end
+
+    assert_text "SimpleFIN refresh enqueued."
+    assert_current_path dashboard_path
+  end
+
+  test "on a phone a long wallet name wraps instead of pushing Refresh now off screen" do
+    user = User.create!(email: "wallet@example.com", password: "password123")
+    user.blockchain_connections.create!(chain: "bitcoin", name: "W" * 100,
+      identifier: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4", refreshed_at: 5.days.ago)
+    sign_in_as(user)
+    page.driver.browser.manage.window.resize_to(390, 900)
+
+    within(".dashboard__attention-item", text: "was last refreshed") do
+      assert_button "Refresh now"
+    end
+    assert page.evaluate_script(<<~JS), "Refresh now overflows the viewport"
+      document.querySelector(".dashboard__attention-action").getBoundingClientRect().right <= document.documentElement.clientWidth
+    JS
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 1400)
+  end
+
   test "a user with nothing to fix sees that everything is in sync" do
     user = User.create!(email: "clean@example.com", password: "password123")
     user.accounts.create!(name: "Checking", kind: :asset, currency: currencies(:usd))

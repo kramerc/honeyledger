@@ -36,7 +36,7 @@ class Blockchain::ConnectionsController < ApplicationController
 
   def refresh
     @blockchain_connection.refresh
-    redirect_to integrations_path, notice: "Wallet refresh enqueued."
+    redirect_back_or_to integrations_path, notice: "Wallet refresh enqueued."
   end
 
   def destroy

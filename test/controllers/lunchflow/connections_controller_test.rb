@@ -69,6 +69,12 @@ class Lunchflow::ConnectionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Lunch Flow refresh enqueued.", flash[:notice]
   end
 
+  test "refresh returns to the dashboard when started from there" do
+    post refresh_lunchflow_connection_url, headers: { "HTTP_REFERER" => dashboard_url }
+
+    assert_redirected_to dashboard_url
+  end
+
   test "should return 404 when refreshing without connection" do
     @lunchflow_connection.destroy!
 
