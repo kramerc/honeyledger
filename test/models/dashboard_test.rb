@@ -145,7 +145,7 @@ class DashboardTest < ActiveSupport::TestCase
       items = @dashboard.attention_items
       assert_equal [ refresh_simplefin_connection_path, refresh_lunchflow_connection_path, refresh_blockchain_connection_path(wallet) ],
         items.map(&:refresh_path)
-      assert_equal [ "Refresh SimpleFIN now", "Refresh Lunch Flow now", "Refresh Cold storage now" ], items.map(&:refresh_label)
+      assert_equal [ "Refresh now: SimpleFIN", "Refresh now: Lunch Flow", "Refresh now: Cold storage" ], items.map(&:refresh_label)
       assert items.all?(&:refreshable?)
     end
   end

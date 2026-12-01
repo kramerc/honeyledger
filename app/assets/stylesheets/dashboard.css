@@ -38,6 +38,12 @@
   font-size: 0.875rem;
 }
 
+/* The message gives way so a long single-word name can't push the button off screen. */
+.dashboard__attention-item > a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .dashboard__attention-item form.button_to {
   margin: 0;
   flex-shrink: 0;

@@ -145,7 +145,7 @@ class Dashboard
         days = ((Time.current - connection.refreshed_at) / 1.day).floor
         "#{name} was last refreshed #{pluralize(days, "day")} ago"
       end
-      notice(message, refresh_path: refresh_path, refresh_label: "Refresh #{name} now")
+      notice(message, refresh_path: refresh_path, refresh_label: "Refresh now: #{name}")
     end
 
     def error(message)
