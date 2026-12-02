@@ -16,6 +16,16 @@ class IntegrationsTest < ApplicationSystemTestCase
     assert_button "Disconnect", count: 2
   end
 
+  test "renders each table in the shared data-table style with its header row in thead" do
+    visit integrations_path
+
+    within(".data-table-wrap", text: "Service") do
+      assert_selector "table.data-table thead th", text: "Last Refreshed"
+      within("tbody tr", text: "SimpleFIN") { assert_selector ".table-actions button.table-action", text: "Refresh" }
+    end
+    within(".data-table-wrap", text: "Organization") { assert_selector "table.data-table thead th", text: "Linked Account" }
+  end
+
   test "displays connect buttons when not connected" do
     @user.simplefin_connection.destroy!
     @user.lunchflow_connection.destroy!
@@ -139,7 +149,7 @@ class IntegrationsTest < ApplicationSystemTestCase
 
     assert_text "Lunch Flow Accounts"
     assert_text "Test Bank Checking"
-    assert_text "ACTIVE"
+    assert_selector "span.text-positive:not([style])", text: "ACTIVE"
   end
 
   test "Lunch Flow link form groups linkable accounts by kind" do

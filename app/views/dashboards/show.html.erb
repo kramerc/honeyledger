@@ -36,8 +36,8 @@
           data: ({ controller: "fit-columns", fit_columns_full_class: "dashboard__table-wrap--full", fit_columns_compact_class: "dashboard__table-wrap--compact" } if net_worth.any?) do %>
       <h2 id="dashboard-net-worth">Net worth</h2>
       <% if net_worth.any? %>
-        <div class="dashboard__table-wrap dashboard__table-wrap--fit" data-fit-columns-target="wrapper">
-          <table class="dashboard__table dashboard__net-worth">
+        <div class="data-table-wrap data-table-wrap--fit" data-fit-columns-target="wrapper">
+          <table class="data-table dashboard__net-worth">
             <thead>
               <tr>
                 <th>Currency</th>
@@ -69,8 +69,8 @@
       <h2 id="dashboard-recent">Recent transactions</h2>
       <% recent_transactions = @dashboard.recent_transactions.to_a %>
       <% if recent_transactions.any? %>
-        <div class="dashboard__table-wrap">
-          <table class="dashboard__table dashboard__recent">
+        <div class="data-table-wrap">
+          <table class="data-table dashboard__recent">
             <thead>
               <tr>
                 <th>Date</th>
