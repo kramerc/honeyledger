@@ -7,21 +7,21 @@
   <span class="selection-bar__count" data-transactions--selection-target="count"></span>
   <span class="selection-bar__message" data-transactions--selection-target="mergeMessage"></span>
 
-  <button type="button" class="selection-bar__btn selection-bar__btn--primary"
+  <button type="button" class="button button--primary"
           data-transactions--selection-target="mergeButton"
           data-action="transactions--selection#showConfirmation"
           disabled>
     Merge into Transfer
   </button>
 
-  <button type="button" class="selection-bar__btn selection-bar__btn--primary"
+  <button type="button" class="button button--primary"
           data-transactions--selection-target="combineButton"
           data-action="transactions--selection#showCombineConfirmation"
           disabled>
     Combine Duplicates
   </button>
 
-  <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+  <button type="button" class="button"
           data-transactions--selection-target="excludeButton"
           data-action="transactions--selection#submitExclude"
           disabled>
@@ -29,7 +29,7 @@
   </button>
 
   <% if show_excluded %>
-    <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+    <button type="button" class="button"
             data-transactions--selection-target="restoreButton"
             data-action="transactions--selection#submitRestore"
             disabled>
@@ -37,13 +37,13 @@
     </button>
   <% end %>
 
-  <button type="button" class="selection-bar__btn selection-bar__btn--danger"
+  <button type="button" class="button button--danger"
           data-transactions--selection-target="deleteButton"
           data-action="transactions--selection#confirmDelete">
     Delete
   </button>
 
-  <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+  <button type="button" class="button"
           data-action="transactions--selection#cancel">
     Cancel
   </button>
@@ -104,8 +104,8 @@
       </div>
 
       <div class="selection-confirmation__actions">
-        <button type="submit" class="selection-bar__btn selection-bar__btn--primary">Confirm Merge</button>
-        <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+        <button type="submit" class="button button--primary">Confirm Merge</button>
+        <button type="button" class="button"
                 data-action="transactions--selection#cancel">Cancel</button>
       </div>
     <% end %>
@@ -132,9 +132,9 @@
       <%= hidden_field_tag :account_id, filter_account.id if filter_account %>
 
       <div class="selection-confirmation__actions">
-        <button type="button" class="selection-bar__btn selection-bar__btn--primary"
+        <button type="button" class="button button--primary"
                 data-action="transactions--selection#submitCombine">Combine</button>
-        <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+        <button type="button" class="button"
                 data-action="transactions--selection#cancel">Cancel</button>
       </div>
     <% end %>
@@ -152,9 +152,9 @@
     </p>
 
     <div class="selection-confirmation__actions">
-      <button type="button" class="selection-bar__btn selection-bar__btn--danger"
+      <button type="button" class="button button--danger"
               data-action="transactions--selection#submitDelete">Confirm Delete</button>
-      <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+      <button type="button" class="button"
               data-action="transactions--selection#cancelDelete">Cancel</button>
     </div>
   </div>

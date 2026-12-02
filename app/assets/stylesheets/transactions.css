@@ -187,8 +187,8 @@
 /* Form actions (Create, Save, Cancel): square icon buttons
    (--action-button-size, the edit fields' height) on desktop, so the Actions column stays narrow. The word
    rides along as the accessible name and shows on phones instead of the
-   icon (see the phone block). Primary and secondary follow the selection
-   bar's buttons; Cancel carries its own cream fill, and a honey border on
+   icon (see the phone block). Primary and secondary follow the shared
+   .button colours (buttons.css); Cancel carries its own cream fill, and a honey border on
    hover, because the row behind it is usually honey-tinted. */
 .transactions form .form-action {
   display: inline-flex;
@@ -581,7 +581,7 @@
   }
 
   /* Phones have the room for words: Create, Save, and Cancel are worded
-     buttons in the selection bar's styles, and the icons step aside. */
+     buttons at the shared .button size, and the icons step aside. */
   .transactions form .form-action {
     width: auto;
     height: auto;
@@ -808,54 +808,6 @@
   font-weight: 500;
 }
 
-.selection-bar__btn {
-  padding: 6px 16px;
-  border: none;
-  border-radius: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.selection-bar__btn--primary {
-  background-color: var(--honey-dark);
-  color: #fff;
-}
-
-.selection-bar__btn--primary:hover:not(:disabled) {
-  background-color: var(--honey);
-}
-
-.selection-bar__btn--primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.selection-bar__btn--secondary {
-  background-color: transparent;
-  color: var(--bark-medium);
-  border: 1px solid var(--divider);
-}
-
-.selection-bar__btn--secondary:hover {
-  background-color: var(--honey-light);
-}
-
-.selection-bar__btn--danger {
-  background-color: var(--color-error);
-  color: #fff;
-}
-
-.selection-bar__btn--danger:hover:not(:disabled) {
-  filter: brightness(0.92);
-}
-
-.selection-bar__btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* Selection confirmation panel (merge + delete) */
 .selection-confirmation {
   position: fixed;
@@ -992,14 +944,9 @@
   padding-left: 16px;
 }
 
-.selection-error button {
-  padding: 4px 12px;
-  border: 1px solid var(--border-error);
-  border-radius: 4px;
-  background: none;
+.selection-error .button {
+  border-color: var(--border-error);
   color: var(--text-error);
-  cursor: pointer;
-  font-size: 0.8rem;
 }
 
 /* CSV upload drop zone */

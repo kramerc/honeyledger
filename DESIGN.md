@@ -117,17 +117,20 @@ A row with several actions puts them behind a kebab trigger (`menu-trigger`, `lu
 
 ### Buttons
 
-The selection bar's buttons (`.selection-bar__btn`, in `transactions.css`) are the reference set:
+Every button takes the shared `.button` classes (`buttons.css`); don't style a button in a page stylesheet. The base class is the **secondary** button, and modifiers change it:
 
-- **Primary:** `--honey-dark` fill, white weight-600 text, hover `--honey`.
-- **Secondary:** an outlined button: transparent with a `--divider` border and `--bark-medium` text, hover `--honey-light`. In the transactions edit form, Cancel carries its own `--cream` fill and, on hover, a `--field-border` border with a `--honey-pale` fill, because the row behind it is often honey-tinted.
-- **Danger:** `--color-error` fill, white text.
+- **`.button`** (secondary): an outlined button: transparent with a 1px `--divider` border and `--bark-medium` weight-600 text at `0.8rem`, 4px radius, `6px 16px` padding; hover `--honey-light`; a translucent honey `:focus-visible` outline; disabled at half opacity.
+- **`--primary`:** `--honey-dark` fill, white text, hover `--honey`. The action that confirms, adds, or connects something: a form's submit, Connect, Add wallet, Link.
+- **`--danger`:** `--color-error` fill, white text, slightly darker on hover. Only for the step that confirms a destructive action, such as the selection bar's Confirm Delete.
+- **`--danger-text`:** `--color-negative` text on the outlined button, for the button that starts a removal (Disconnect, Remove, Unlink, Destroy).
+- **`--small`:** `3px 10px` padding, for table cells, inline lists, and the dashboard's attention lines.
+- **`--text`:** no border, fill, or padding, normal weight, underlined on hover, so the button reads as a link. With `--danger-text` it is the red Delete in the accounts and passkeys tables' Actions cells.
 
-**In-table buttons** (`.table-action`, in `tables.css`) are the same set at `0.8rem` for native-table cells: secondary by default, `--primary` for the action that adds or connects something (Connect, Add wallet, Link), and `--danger-text` (`--color-negative` text on the secondary button) for one that removes something (Disconnect, Remove, Unlink). A select beside them takes `.table-select`: `--cream` fill, `--divider` border, and a `--honey` border on hover and focus. The integrations page is the reference.
+Primary and danger carry a transparent 1px border, so every variant has the same height. In forms the confirming action is primary and Cancel is secondary, at the same size; on phones they keep these styles. `button_to` wraps its button in a `form.button_to`, which `buttons.css` makes `inline-block` with no margin, so it sits in a line like a bare button; don't add per-page resets. Several buttons in one table cell go in a `.table-actions` cluster (`tables.css`), and a select beside them takes `.table-select`: `--cream` fill, `--divider` border, and a `--honey` border on hover and focus. The integrations page is the reference for in-table buttons. In an inline error panel (`.selection-error`), the Dismiss button keeps the shape and takes the panel's error colours.
 
-In forms, the confirming action is primary and Cancel is secondary, at the same size; give the primary a transparent 1px border so the two match in height. On phones they keep these styles.
+**Icon form actions.** In the transactions table's form rows, Create, Save, and Cancel are square icon buttons (`.form-action`, `--primary` / `--secondary`) at `--action-button-size` (the edit fields' height, in rem; the column is sized from the same value) on desktop, so the Actions column stays narrow: `plus` for Create, `check` for Save, `x` for Cancel. Cancel has its own `--cream` fill and, on hover, a `--field-border` border with a `--honey-pale` fill, because the row behind it is often honey-tinted. Each keeps its word in a `.form-action__label` span, which is the accessible name (visually hidden on desktop), and a matching `title` for the tooltip. Below 1024px the icon hides and the word shows, so phones keep worded buttons. Enter submits and Escape cancels, as before.
 
-**Icon form actions.** In the transactions table's form rows, Create, Save, and Cancel are square icon buttons (`.form-action`, `--primary` / `--secondary`) at `--action-button-size` (the edit fields' height, in rem; the column is sized from the same value) on desktop, so the Actions column stays narrow: `plus` for Create, `check` for Save, `x` for Cancel. Each keeps its word in a `.form-action__label` span, which is the accessible name (visually hidden on desktop), and a matching `title` for the tooltip. Below 1024px the icon hides and the word shows, so phones keep worded buttons. Enter submits and Escape cancels, as before.
+**Icon buttons stay separate.** A few buttons have no word to show and are sized by where they sit, so they don't use `.button`: the form actions above and the kebab trigger (`.menu-trigger`) share `--action-button-size`, which the transactions Actions column is sized from; the theme toggle (`.theme-toggle-btn`) and the phone menu button (`.sidebar-menu-btn`) sit on the honey header in white; and a flash's dismiss (`.flash__close`) takes its panel's colour. Give a new icon-only control its own rule only when it has a reason like these.
 
 ### Editable cells (transactions table)
 

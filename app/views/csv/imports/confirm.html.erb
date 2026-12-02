@@ -55,6 +55,6 @@
 
 <% if parsed_rows.any? %>
   <p style="margin-top: 1em">
-    <%= button_to "Parse and import these rows", parse_account_csv_import_path(@account, @csv_import), method: :post %>
+    <%= button_to "Parse and import these rows", parse_account_csv_import_path(@account, @csv_import), method: :post, class: "button button--primary" %>
   </p>
 <% end %>

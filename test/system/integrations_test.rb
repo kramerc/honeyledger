@@ -21,7 +21,7 @@ class IntegrationsTest < ApplicationSystemTestCase
 
     within(".data-table-wrap", text: "Service") do
       assert_selector "table.data-table thead th", text: "Last Refreshed"
-      within("tbody tr", text: "SimpleFIN") { assert_selector ".table-actions button.table-action", text: "Refresh" }
+      within("tbody tr", text: "SimpleFIN") { assert_selector ".table-actions button.button", text: "Refresh" }
     end
     within(".data-table-wrap", text: "Organization") { assert_selector "table.data-table thead th", text: "Linked Account" }
   end

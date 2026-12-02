@@ -46,7 +46,7 @@
     <%= link_to "Transactions", account_transactions_path(account), "aria-label": "View transactions for #{account.name}" %>
     <%= link_to "Edit", edit_account_path(account), "aria-label": "Edit #{account.name}" %>
     <% if deletable %>
-      <%= button_to "Delete", account, method: :delete, "aria-label": "Delete #{account.name}", data: { turbo_confirm: "Delete #{account.name}? This cannot be undone." } %>
+      <%= button_to "Delete", account, method: :delete, class: "button button--text button--danger-text", "aria-label": "Delete #{account.name}", data: { turbo_confirm: "Delete #{account.name}? This cannot be undone." } %>
     <% end %>
   </div>
 </div>

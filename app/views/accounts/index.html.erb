@@ -10,7 +10,7 @@
       <%= link_to "+ New account", new_account_path %>
       <%= link_to "Integrations", integrations_path %>
       <% if @empty_cleanup_accounts.present? %>
-        <button type="button" class="accounts-header__cleanup"
+        <button type="button" class="button button--text button--danger-text accounts-header__cleanup"
                 title="Only empty expense and revenue accounts"
                 data-accounts--selection-target="cleanupButton"
                 data-action="accounts--selection#confirmCleanup"
