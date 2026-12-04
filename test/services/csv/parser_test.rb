@@ -221,6 +221,33 @@ class Csv::ParserTest < ActiveSupport::TestCase
     assert_equal(-475, rows.first.amount_minor)
   end
 
+  test "headers skips blank lines above the header row" do
+    content = "\uFEFF\n\nDate,Description,Amount\n2026-01-15,Coffee,-4.75\n"
+    headers = Csv::Parser.headers(StringIO.new(content))
+    assert_equal [ "Date", "Description", "Amount" ], headers
+  end
+
+  test "parses a file with blank lines above the header and a prose footer below the data" do
+    rows = parse(brokerage_export, mappings: signed_mappings.merge(date_format: "%m/%d/%Y"), currency: @usd)
+
+    assert_equal [ "Sample Vendor payment", "Test Bank deposit" ], rows.map(&:description)
+    assert_equal [ -1835, 104_000 ], rows.map(&:amount_minor)
+  end
+
+  test "raw_preview finds the header below blank lines and leaves the footer out of its rows" do
+    result = Csv::Parser.raw_preview(StringIO.new(brokerage_export))
+
+    assert_equal [ "Date", "Description", "Amount" ], result[:headers]
+    assert_equal [ "Sample Vendor payment", "Test Bank deposit" ], result[:rows].map { |row| row["Description"] }
+  end
+
+  test "data_row? needs at least two non-blank fields" do
+    header = [ "Date", "Description", "Amount" ]
+    assert Csv::Parser.data_row?(CSV::Row.new(header, [ "2026-01-15", "", "-1.00" ]))
+    assert_not Csv::Parser.data_row?(CSV::Row.new(header, [ "Fine print with no commas" ]))
+    assert_not Csv::Parser.data_row?(CSV::Row.new(header, [ "Date downloaded 01/31/2026", " ", nil ]))
+  end
+
   test "headers returns the header row" do
     content = "Date,Description,Amount\n2026-01-15,Coffee,-4.75\n"
     headers = Csv::Parser.headers(StringIO.new(content))
@@ -309,6 +336,24 @@ class Csv::ParserTest < ActiveSupport::TestCase
   end
 
   private
+
+    # Shaped like a brokerage activity export: a byte-order mark and blank
+    # lines above the header, then a footer of single-field prose lines
+    # (one quoted because it contains commas) and a download stamp.
+    def brokerage_export
+      <<~CSV
+        \uFEFF
+
+        Date,Description,Amount
+        01/16/2026,Sample Vendor payment,"-18.35"
+        01/15/2026,Test Bank deposit,1040.00
+
+        The data in this spreadsheet is provided for informational purposes only
+        "and is not intended as advice, an offer, or a solicitation."
+
+        Date downloaded 01/31/2026 09:41 am
+      CSV
+    end
 
     def parse(content, mappings:, currency:)
       Csv::Parser.new(io: StringIO.new(content), mappings: mappings, currency: currency).each_row.to_a

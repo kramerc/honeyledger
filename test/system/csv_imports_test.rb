@@ -80,6 +80,46 @@ class CsvImportsTest < ApplicationSystemTestCase
     File.delete(fixture_path) if defined?(fixture_path) && File.exist?(fixture_path)
   end
 
+  test "imports an export with blank lines above the header and a prose footer below the data" do
+    fixture_path = Rails.root.join("tmp/test_import_with_footer.csv")
+    File.write(fixture_path, <<~CSV)
+      \uFEFF
+
+      Run Date,Action,Amount ($)
+      01/16/2026,Sample Vendor payment,"-18.35"
+      01/15/2026,Test Bank deposit,1040.00
+
+      The data in this spreadsheet is provided for informational purposes only
+      "and is not intended as advice, an offer, or a solicitation."
+
+      Date downloaded 01/31/2026 09:41 am
+    CSV
+
+    visit new_account_csv_import_path(@account)
+    attach_file "csv_import_file", fixture_path.to_s
+    click_button "Upload"
+
+    assert_text "Map columns"
+    select "Run Date", from: "csv_import_column_mappings_date_column"
+    fill_in "csv_import_column_mappings_date_format", with: "%m/%d/%Y"
+    check "Action"
+    select "Amount ($)", from: "csv_import_column_mappings_amount_column"
+    click_button "Save mapping"
+
+    assert_text "Step 3: Confirm and import"
+    assert_text "Sample Vendor payment"
+    assert_no_text "Date downloaded"
+    click_button "Parse and import these rows"
+    assert_text "Parse and import enqueued"
+
+    visit account_transactions_path(@account)
+    assert_text "Sample Vendor payment"
+    assert_text "Test Bank deposit"
+    assert_equal 2, @account.csv_imports.sole.transactions.count
+  ensure
+    File.delete(fixture_path) if defined?(fixture_path) && File.exist?(fixture_path)
+  end
+
   test "dropping a CSV onto the upload form fills the file field" do
     visit new_account_csv_import_path(@account)
 
