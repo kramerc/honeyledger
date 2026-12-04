@@ -164,7 +164,9 @@ class Csv::Parser
           # a headerless parse; its rows line up with +rows+ after the header.
           field_counts = ::CSV.parse(read_string, **options).drop(1).map(&:size)
           last_table_line = field_counts.rindex { |count| count > 1 }
-          rows = rows.first(last_table_line + 1) if last_table_line
+          # No delimited line at all means the export had no transactions
+          # (a statement period with no activity), and every line is footer.
+          rows = rows.first(last_table_line ? last_table_line + 1 : 0)
         end
         rows
       end

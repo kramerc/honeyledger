@@ -265,6 +265,13 @@ class Csv::ParserTest < ActiveSupport::TestCase
     assert_match(/missing date/, error.message)
   end
 
+  test "an export with a header and footer but no transactions parses to no rows" do
+    content = "Date,Description,Amount\nThe data in this spreadsheet is informational only\nDate downloaded 01/31/2026\n"
+
+    assert_empty parse(content, mappings: signed_mappings, currency: @usd)
+    assert_empty Csv::Parser.raw_preview(StringIO.new(content))[:rows]
+  end
+
   test "a single-field line between transactions still raises" do
     content = "Date,Description,Amount\n2026-01-15,Coffee,-4.75\nstray note\n2026-01-16,Tea,-3.00\n"
 
