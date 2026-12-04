@@ -41,9 +41,7 @@ class Csv::Parser
     parser = new(io: io, mappings: {}, currency: nil)
     headers = parser.headers
     raw_rows = []
-    ::CSV.parse(parser.send(:read_string), headers: true, liberal_parsing: true, skip_blanks: true).each do |csv_row|
-      next unless data_row?(csv_row)
-
+    parser.send(:data_rows).each do |csv_row|
       raw_rows << csv_row.to_h
       break if raw_rows.size >= limit
     end
@@ -61,16 +59,6 @@ class Csv::Parser
     { headers: parser.headers, rows: rows }
   end
 
-  # Whether +csv_row+ can hold a transaction. Every mapping needs at least a
-  # date and an amount in separate columns, so a line with fewer than two
-  # non-blank fields is prose, not data: the disclaimer footer some
-  # brokerages append after the last transaction, or a trailing
-  # "Date downloaded …" line. Skipping these keeps one line of fine print
-  # from failing the whole import.
-  def self.data_row?(csv_row)
-    csv_row.fields.count { |field| !field.to_s.strip.empty? } >= 2
-  end
-
   def initialize(io:, mappings:, currency:)
     @io = io
     @mappings = (mappings || {}).with_indifferent_access
@@ -79,11 +67,7 @@ class Csv::Parser
 
   def headers
     @headers ||= begin
-      # The first non-blank line, not the first line: some exports put blank
-      # lines (after the byte-order mark) above the header row. CSV.parse with
-      # skip_blanks already skips them, so the header named here is the one
-      # each_row maps against.
-      first_line = read_string.each_line.find { |line| !line.strip.empty? }
+      first_line = read_string.each_line.first
       ::CSV.parse_line(first_line || "", liberal_parsing: true) || []
     end
   end
@@ -97,11 +81,9 @@ class Csv::Parser
     require_mappings!
 
     skip_rows = (@mappings[:skip_rows] || 0).to_i
-    options = { headers: true, liberal_parsing: true, skip_blanks: true }
 
-    ::CSV.parse(read_string, **options).each_with_index do |csv_row, index|
+    data_rows.each_with_index do |csv_row, index|
       next if index < skip_rows
-      next unless self.class.data_row?(csv_row)
 
       raw_hash = csv_row.to_h
       amount_decimal = parse_amount(csv_row, index)
@@ -158,7 +140,33 @@ class Csv::Parser
         @io.rewind if @io.respond_to?(:rewind)
         content = @io.read.to_s.dup.force_encoding("UTF-8")
         raise Error, self.class.unreadable_message unless self.class.readable_text?(content)
-        content.delete_prefix("\uFEFF")
+        # Some exports put blank or whitespace-only lines above the header
+        # row. Dropping them here, not just in #headers, keeps the header the
+        # mapping form offers identical to the one every parse maps against.
+        content.delete_prefix("\uFEFF").lines.drop_while { |line| line.strip.empty? }.join
+      end
+    end
+
+    # The table's rows without a trailing prose footer. Some brokerage exports
+    # append a disclaimer and a "Date downloaded …" stamp after the last
+    # transaction, and each of those lines would otherwise fail the whole
+    # import as an unparseable row. The footer is the run of single-field lines
+    # (no delimiter outside quotes) after the last line that has one, and only
+    # when the header has more than one column. An incomplete row such as
+    # "2026-01-15," still has its delimiter, so it stays and raises its
+    # missing-field error instead of vanishing.
+    def data_rows
+      @data_rows ||= begin
+        options = { liberal_parsing: true, skip_blanks: true }
+        rows = ::CSV.parse(read_string, headers: true, **options).each.to_a
+        if headers.size > 1
+          # CSV pads short rows to the header width, so count the fields from
+          # a headerless parse; its rows line up with +rows+ after the header.
+          field_counts = ::CSV.parse(read_string, **options).drop(1).map(&:size)
+          last_table_line = field_counts.rindex { |count| count > 1 }
+          rows = rows.first(last_table_line + 1) if last_table_line
+        end
+        rows
       end
     end
 

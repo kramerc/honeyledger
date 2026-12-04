@@ -241,11 +241,34 @@ class Csv::ParserTest < ActiveSupport::TestCase
     assert_equal [ "Sample Vendor payment", "Test Bank deposit" ], result[:rows].map { |row| row["Description"] }
   end
 
-  test "data_row? needs at least two non-blank fields" do
-    header = [ "Date", "Description", "Amount" ]
-    assert Csv::Parser.data_row?(CSV::Row.new(header, [ "2026-01-15", "", "-1.00" ]))
-    assert_not Csv::Parser.data_row?(CSV::Row.new(header, [ "Fine print with no commas" ]))
-    assert_not Csv::Parser.data_row?(CSV::Row.new(header, [ "Date downloaded 01/31/2026", " ", nil ]))
+  test "headers and parsing agree when whitespace-only lines precede the header" do
+    content = " \t\n   \nDate,Description,Amount\n2026-01-15,Coffee,-4.75\n"
+
+    assert_equal [ "Date", "Description", "Amount" ], Csv::Parser.headers(StringIO.new(content))
+    rows = parse(content, mappings: signed_mappings, currency: @usd)
+    assert_equal [ -475 ], rows.map(&:amount_minor)
+  end
+
+  test "a row missing its amount still raises instead of being skipped as footer" do
+    content = "Date,Amount\n2026-01-15,-1.00\n2026-01-16,\n"
+    mappings = { date_column: "Date", amount_mode: "signed", amount_column: "Amount" }
+
+    error = assert_raises(Csv::Parser::RowError) { parse(content, mappings: mappings, currency: @usd) }
+    assert_match(/missing Amount/, error.message)
+  end
+
+  test "a row missing its date still raises instead of being skipped as footer" do
+    content = "Date,Amount\n2026-01-15,-1.00\n,-4.75\n"
+    mappings = { date_column: "Date", amount_mode: "signed", amount_column: "Amount" }
+
+    error = assert_raises(Csv::Parser::RowError) { parse(content, mappings: mappings, currency: @usd) }
+    assert_match(/missing date/, error.message)
+  end
+
+  test "a single-field line between transactions still raises" do
+    content = "Date,Description,Amount\n2026-01-15,Coffee,-4.75\nstray note\n2026-01-16,Tea,-3.00\n"
+
+    assert_raises(Csv::Parser::RowError) { parse(content, mappings: signed_mappings, currency: @usd) }
   end
 
   test "headers returns the header row" do
