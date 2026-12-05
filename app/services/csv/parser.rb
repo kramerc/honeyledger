@@ -41,7 +41,7 @@ class Csv::Parser
     parser = new(io: io, mappings: {}, currency: nil)
     headers = parser.headers
     raw_rows = []
-    ::CSV.parse(parser.send(:read_string), headers: true, liberal_parsing: true, skip_blanks: true).each do |csv_row|
+    parser.send(:data_rows).each do |csv_row|
       raw_rows << csv_row.to_h
       break if raw_rows.size >= limit
     end
@@ -67,8 +67,7 @@ class Csv::Parser
 
   def headers
     @headers ||= begin
-      content = read_string
-      first_line = content.each_line.first
+      first_line = read_string.each_line.first
       ::CSV.parse_line(first_line || "", liberal_parsing: true) || []
     end
   end
@@ -82,9 +81,8 @@ class Csv::Parser
     require_mappings!
 
     skip_rows = (@mappings[:skip_rows] || 0).to_i
-    options = { headers: true, liberal_parsing: true, skip_blanks: true }
 
-    ::CSV.parse(read_string, **options).each_with_index do |csv_row, index|
+    data_rows.each_with_index do |csv_row, index|
       next if index < skip_rows
 
       raw_hash = csv_row.to_h
@@ -142,7 +140,35 @@ class Csv::Parser
         @io.rewind if @io.respond_to?(:rewind)
         content = @io.read.to_s.dup.force_encoding("UTF-8")
         raise Error, self.class.unreadable_message unless self.class.readable_text?(content)
-        content.delete_prefix("\uFEFF")
+        # Some exports put blank or whitespace-only lines above the header
+        # row. Dropping them here, not just in #headers, keeps the header the
+        # mapping form offers identical to the one every parse maps against.
+        content.delete_prefix("\uFEFF").lines.drop_while { |line| line.strip.empty? }.join
+      end
+    end
+
+    # The table's rows without a trailing prose footer. Some brokerage exports
+    # append a disclaimer and a "Date downloaded …" stamp after the last
+    # transaction, and each of those lines would otherwise fail the whole
+    # import as an unparseable row. The footer is the run of single-field lines
+    # (no delimiter outside quotes) after the last line that has one, and only
+    # when the header has more than one column. An incomplete row such as
+    # "2026-01-15," still has its delimiter, so it stays and raises its
+    # missing-field error instead of vanishing.
+    def data_rows
+      @data_rows ||= begin
+        options = { liberal_parsing: true, skip_blanks: true }
+        rows = ::CSV.parse(read_string, headers: true, **options).each.to_a
+        if headers.size > 1
+          # CSV pads short rows to the header width, so count the fields from
+          # a headerless parse; its rows line up with +rows+ after the header.
+          field_counts = ::CSV.parse(read_string, **options).drop(1).map(&:size)
+          last_table_line = field_counts.rindex { |count| count > 1 }
+          # No delimited line at all means the export had no transactions
+          # (a statement period with no activity), and every line is footer.
+          rows = rows.first(last_table_line ? last_table_line + 1 : 0)
+        end
+        rows
       end
     end
 

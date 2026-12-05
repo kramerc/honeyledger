@@ -221,6 +221,63 @@ class Csv::ParserTest < ActiveSupport::TestCase
     assert_equal(-475, rows.first.amount_minor)
   end
 
+  test "headers skips blank lines above the header row" do
+    content = "\uFEFF\n\nDate,Description,Amount\n2026-01-15,Coffee,-4.75\n"
+    headers = Csv::Parser.headers(StringIO.new(content))
+    assert_equal [ "Date", "Description", "Amount" ], headers
+  end
+
+  test "parses a file with blank lines above the header and a prose footer below the data" do
+    rows = parse(brokerage_export, mappings: signed_mappings.merge(date_format: "%m/%d/%Y"), currency: @usd)
+
+    assert_equal [ "Sample Vendor payment", "Test Bank deposit" ], rows.map(&:description)
+    assert_equal [ -1835, 104_000 ], rows.map(&:amount_minor)
+  end
+
+  test "raw_preview finds the header below blank lines and leaves the footer out of its rows" do
+    result = Csv::Parser.raw_preview(StringIO.new(brokerage_export))
+
+    assert_equal [ "Date", "Description", "Amount" ], result[:headers]
+    assert_equal [ "Sample Vendor payment", "Test Bank deposit" ], result[:rows].map { |row| row["Description"] }
+  end
+
+  test "headers and parsing agree when whitespace-only lines precede the header" do
+    content = " \t\n   \nDate,Description,Amount\n2026-01-15,Coffee,-4.75\n"
+
+    assert_equal [ "Date", "Description", "Amount" ], Csv::Parser.headers(StringIO.new(content))
+    rows = parse(content, mappings: signed_mappings, currency: @usd)
+    assert_equal [ -475 ], rows.map(&:amount_minor)
+  end
+
+  test "a row missing its amount still raises instead of being skipped as footer" do
+    content = "Date,Amount\n2026-01-15,-1.00\n2026-01-16,\n"
+    mappings = { date_column: "Date", amount_mode: "signed", amount_column: "Amount" }
+
+    error = assert_raises(Csv::Parser::RowError) { parse(content, mappings: mappings, currency: @usd) }
+    assert_match(/missing Amount/, error.message)
+  end
+
+  test "a row missing its date still raises instead of being skipped as footer" do
+    content = "Date,Amount\n2026-01-15,-1.00\n,-4.75\n"
+    mappings = { date_column: "Date", amount_mode: "signed", amount_column: "Amount" }
+
+    error = assert_raises(Csv::Parser::RowError) { parse(content, mappings: mappings, currency: @usd) }
+    assert_match(/missing date/, error.message)
+  end
+
+  test "an export with a header and footer but no transactions parses to no rows" do
+    content = "Date,Description,Amount\nThe data in this spreadsheet is informational only\nDate downloaded 01/31/2026\n"
+
+    assert_empty parse(content, mappings: signed_mappings, currency: @usd)
+    assert_empty Csv::Parser.raw_preview(StringIO.new(content))[:rows]
+  end
+
+  test "a single-field line between transactions still raises" do
+    content = "Date,Description,Amount\n2026-01-15,Coffee,-4.75\nstray note\n2026-01-16,Tea,-3.00\n"
+
+    assert_raises(Csv::Parser::RowError) { parse(content, mappings: signed_mappings, currency: @usd) }
+  end
+
   test "headers returns the header row" do
     content = "Date,Description,Amount\n2026-01-15,Coffee,-4.75\n"
     headers = Csv::Parser.headers(StringIO.new(content))
@@ -309,6 +366,24 @@ class Csv::ParserTest < ActiveSupport::TestCase
   end
 
   private
+
+    # Shaped like a brokerage activity export: a byte-order mark and blank
+    # lines above the header, then a footer of single-field prose lines
+    # (one quoted because it contains commas) and a download stamp.
+    def brokerage_export
+      <<~CSV
+        \uFEFF
+
+        Date,Description,Amount
+        01/16/2026,Sample Vendor payment,"-18.35"
+        01/15/2026,Test Bank deposit,1040.00
+
+        The data in this spreadsheet is provided for informational purposes only
+        "and is not intended as advice, an offer, or a solicitation."
+
+        Date downloaded 01/31/2026 09:41 am
+      CSV
+    end
 
     def parse(content, mappings:, currency:)
       Csv::Parser.new(io: StringIO.new(content), mappings: mappings, currency: currency).each_row.to_a
