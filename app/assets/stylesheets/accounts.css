@@ -35,21 +35,11 @@
   text-decoration: underline;
 }
 
-/* Bulk "clean up empty accounts" trigger — a danger-tinted text button that sits beside the
-   sibling header links (matches the per-row Delete color). */
+/* Bulk "clean up empty accounts" trigger: a red text button
+   (.button--text.button--danger-text) at the size of the header links beside it. */
 .accounts-header__cleanup {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-family: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-negative);
-  cursor: pointer;
-}
-
-.accounts-header__cleanup:hover {
-  text-decoration: underline;
 }
 
 /* Per-kind section — hidden until it has at least one data row,
@@ -175,26 +165,6 @@
 
 .accounts .actions a:hover {
   color: var(--honey);
-  text-decoration: underline;
-}
-
-.accounts .actions form.button_to {
-  margin: 0;
-  display: inline;
-}
-
-.accounts .actions button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-family: inherit;
-  font-size: 0.8rem;
-  color: var(--color-negative);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.accounts .actions button:hover {
   text-decoration: underline;
 }
 

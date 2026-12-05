@@ -79,7 +79,7 @@ class DashboardsTest < ApplicationSystemTestCase
       assert_button "Refresh now"
     end
     assert page.evaluate_script(<<~JS), "Refresh now overflows the viewport"
-      document.querySelector(".dashboard__attention-action").getBoundingClientRect().right <= document.documentElement.clientWidth
+      document.querySelector(".dashboard__attention-item .button").getBoundingClientRect().right <= document.documentElement.clientWidth
     JS
   ensure
     page.driver.browser.manage.window.resize_to(1400, 1400)

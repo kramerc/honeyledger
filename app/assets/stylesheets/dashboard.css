@@ -45,27 +45,9 @@
   overflow-wrap: anywhere;
 }
 
+/* A stale connection's "Refresh now" (.button--small) keeps its size. */
 .dashboard__attention-item form.button_to {
-  margin: 0;
   flex-shrink: 0;
-}
-
-/* A stale connection's "Refresh now": the secondary outlined button. */
-.dashboard__attention-action {
-  padding: 3px 10px;
-  border: 1px solid var(--divider);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--bark-medium);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.dashboard__attention-action:hover {
-  background: var(--honey-light);
 }
 
 .dashboard__attention-item + .dashboard__attention-item {

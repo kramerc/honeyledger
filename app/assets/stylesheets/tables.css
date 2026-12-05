@@ -85,46 +85,6 @@
   margin: 0;
 }
 
-.table-actions form.button_to {
-  margin: 0;
-}
-
-/* In-table buttons (DESIGN.md, Buttons): secondary by default. */
-.table-action {
-  padding: 3px 10px;
-  border: 1px solid var(--divider);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--bark-medium);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
-}
-
-.table-action:hover {
-  background: var(--honey-light);
-}
-
-.table-action--primary {
-  border-color: transparent;
-  background: var(--honey-dark);
-  color: white;
-}
-
-.table-action--primary:hover {
-  background: var(--honey);
-}
-
-/* Destructive actions read red, like a Delete action. */
-.table-action--danger-text {
-  color: var(--color-negative);
-}
-
-.table-action:focus-visible,
 .table-select:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--honey) 45%, transparent);
   outline-offset: 1px;
@@ -147,7 +107,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .table-action,
   .table-select {
     transition: none;
   }

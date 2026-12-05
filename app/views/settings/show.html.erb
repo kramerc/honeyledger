@@ -19,7 +19,7 @@
         <div data-label="Last Used"><%= passkey.last_used_at ? passkey.last_used_at.strftime("%B %d, %Y %I:%M %p") : "Never" %></div>
         <div class="actions">
           <%= link_to "Rename", edit_passkey_path(passkey), "aria-label": "Rename #{passkey.nickname}" %>
-          <%= button_to "Delete", passkey_path(passkey), method: :delete, "aria-label": "Delete #{passkey.nickname}", data: { turbo_confirm: "Remove the passkey \"#{passkey.nickname}\"? You can still log in with your password." } %>
+          <%= button_to "Delete", passkey_path(passkey), method: :delete, class: "button button--text button--danger-text", "aria-label": "Delete #{passkey.nickname}", data: { turbo_confirm: "Remove the passkey \"#{passkey.nickname}\"? You can still log in with your password." } %>
         </div>
       </div>
     <% end %>
@@ -42,7 +42,7 @@
       </div>
 
       <div>
-        <button type="submit" data-passkey-target="button">Add passkey</button>
+        <button type="submit" class="button button--primary" data-passkey-target="button">Add passkey</button>
       </div>
     </form>
 

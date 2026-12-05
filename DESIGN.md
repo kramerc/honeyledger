@@ -20,7 +20,7 @@ All colours are CSS custom properties on `:root` in `app/assets/stylesheets/appl
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--honey` | `#F59E0B` | same | Hover borders, focus rings, the brand accent |
+| `--honey` | `#F59E0B` | same | Hover borders, the brand accent |
 | `--honey-dark` | `#D97706` | same | Links, primary buttons, active markers |
 | `--honey-deeper` | `#92400E` | same | Header gradient end, source badge text |
 | `--honey-light` | `#FDE68A` | `#2D1C08` | Row hover, active sidebar link |
@@ -30,7 +30,7 @@ All colours are CSS custom properties on `:root` in `app/assets/stylesheets/appl
 | `--bark-medium` | `#44403C` | `#FDE68A` | Cell text, secondary text |
 | `--bark-light` | `#78716C` | `#A16207` | Muted text, placeholders, arrows |
 | `--divider` | `#F5E6C8` | `#3A2810` | Borders and rules |
-| `--accent-text` | `#92400E` | `#FCD34D` | Form labels, phone card labels, status markers |
+| `--accent-text` | `#92400E` | `#FCD34D` | Form labels, phone card labels, status markers, button focus rings |
 | `--color-positive` | `#15803D` | `#4ade80` | Money in, positive balances |
 | `--color-negative` | `#DC2626` | `#f87171` | Money out, negative balances, Delete |
 
@@ -111,23 +111,26 @@ A row with several actions puts them behind a kebab trigger (`menu-trigger`, `lu
 - Built on the Popover API: the menu is in the top layer, so the table's scroll box can't clip it. The browser closes it on an outside click or Escape; Escape (and Tab, or choosing an item that leaves the trigger visible) returns focus to the trigger, while an outside click leaves focus where the user clicked. The app requires a browser with the Popover API (Firefox 125+, via `allow_browser` in `ApplicationController`). CSS anchor positioning right-aligns it under the trigger, flipping above near the bottom of the window (and, on a viewport too short for either, pinning it to the bottom edge so every item stays reachable), before its first paint, so it never opens in one place and jumps to another; the view pairs the two with a per-row `anchor-name` / `position-anchor`. Don't position menus from the `toggle` event, which fires after the paint. Anchor placement needs both `anchor-name` and `position-try-fallbacks` (older Chromium can anchor but not flip); where either is missing, the controller places the menu by script, hidden until placed, and `menu.css` and the controller test for the same pair. The controller also closes the menu on scroll, focuses the first item on open (without scrolling, which would close it), moves between items with the arrow keys, Home, and End, activates the focused item on Space as well as Enter, and closes it once an item is chosen. An item that hides the trigger (Edit) moves focus to where the user goes next, here the edit form's first field.
 - Markup: the trigger is a `<button type="button" popovertarget=…>` with `aria-haspopup="menu"`, `aria-expanded`, and an `aria-label`; the menu is `role="menu"` and each action a `role="menuitem"` link that keeps its own Turbo or Stimulus behaviour (confirmations included).
 - Trigger: the same square as the form's icon buttons (`--action-button-size`, falling back to 28px outside the transactions table; 36px on phones), so the kebab lines up with Create and Save in the column; `--bark-light` at rest; on hover (only where the device can hover, since touch screens keep `:hover` after a tap) or while open, a `--field-border` outline, `--cream` fill, and `--honey-dark` icon.
-- Menu: `--cream`, 1px `--divider` border, 8px radius, and a soft shadow, the one floating surface besides the form error panel. Items are `0.875rem` `--bark-medium` text (`1rem` with taller rows on phones) with a `--honey-light` hover and focus; keyboard focus adds the standard 2px honey ring, inset, since the tint alone barely shows on the dark theme.
+- Menu: `--cream`, 1px `--divider` border, 8px radius, and a soft shadow, the one floating surface besides the form error panel. Items are `0.875rem` `--bark-medium` text (`1rem` with taller rows on phones) with a `--honey-light` hover and focus; keyboard focus adds a 2px ring, inset (still the translucent honey one; see Accessibility), since the tint alone barely shows on the dark theme.
 - Order: the everyday action first (Edit), then state changes (Exclude or Restore, Unmerge), then a divider and Delete in `--color-negative`, always last.
 - Only actions that apply to the row are listed; don't show disabled items.
 
 ### Buttons
 
-The selection bar's buttons (`.selection-bar__btn`, in `transactions.css`) are the reference set:
+Every button takes the shared `.button` classes (`buttons.css`); don't style a button in a page stylesheet. The base class is the **secondary** button, and modifiers change it:
 
-- **Primary:** `--honey-dark` fill, white weight-600 text, hover `--honey`.
-- **Secondary:** an outlined button: transparent with a `--divider` border and `--bark-medium` text, hover `--honey-light`. In the transactions edit form, Cancel carries its own `--cream` fill and, on hover, a `--field-border` border with a `--honey-pale` fill, because the row behind it is often honey-tinted.
-- **Danger:** `--color-error` fill, white text.
+- **`.button`** (secondary): an outlined button: transparent with a 1px `--divider` border and `--bark-medium` weight-600 text at `0.8rem`, 4px radius, `6px 16px` padding; hover `--honey-light`; a solid 2px `--accent-text` `:focus-visible` outline with a 1px offset; disabled at half opacity.
+- **`--primary`:** `--honey-dark` fill, white text, hover `--honey`. The action that confirms, adds, or connects something: a form's submit, Connect, Add wallet, Link.
+- **`--danger`:** `--color-error` fill, white text, slightly darker on hover. Only for the step that confirms a destructive action, such as the selection bar's Confirm Delete.
+- **`--danger-text`:** `--color-negative` text on the outlined button, for the button that starts a removal (Disconnect, Remove, Unlink, Destroy).
+- **`--small`:** `3px 10px` padding, for table cells, inline lists, and the dashboard's attention lines.
+- **`--text`:** no border, fill, or padding, normal weight, underlined on hover, so the button reads as a link. With `--danger-text` it is the red Delete in the accounts and passkeys tables' Actions cells.
 
-**In-table buttons** (`.table-action`, in `tables.css`) are the same set at `0.8rem` for native-table cells: secondary by default, `--primary` for the action that adds or connects something (Connect, Add wallet, Link), and `--danger-text` (`--color-negative` text on the secondary button) for one that removes something (Disconnect, Remove, Unlink). A select beside them takes `.table-select`: `--cream` fill, `--divider` border, and a `--honey` border on hover and focus. The integrations page is the reference.
+Primary and danger carry a transparent 1px border, so every variant has the same height. In forms the confirming action is primary and Cancel is secondary, at the same size; on phones they keep these styles. `button_to` wraps its button in a `form.button_to`, which `buttons.css` makes `inline-block` with no margin, so it sits in a line like a bare button; don't add per-page resets. Several buttons in one table cell go in a `.table-actions` cluster (`tables.css`), and a select beside them takes `.table-select`: `--cream` fill, `--divider` border, and a `--honey` border on hover and focus. The integrations page is the reference for in-table buttons. In an inline error panel (`.selection-error`), the Dismiss button keeps the shape and takes the panel's error colours.
 
-In forms, the confirming action is primary and Cancel is secondary, at the same size; give the primary a transparent 1px border so the two match in height. On phones they keep these styles.
+**Icon form actions.** In the transactions table's form rows, Create, Save, and Cancel are square icon buttons (`.form-action`, `--primary` / `--secondary`) at `--action-button-size` (the edit fields' height, in rem; the column is sized from the same value) on desktop, so the Actions column stays narrow: `plus` for Create, `check` for Save, `x` for Cancel. Cancel has its own `--cream` fill and, on hover, a `--field-border` border with a `--honey-pale` fill, because the row behind it is often honey-tinted. Each keeps its word in a `.form-action__label` span, which is the accessible name (visually hidden on desktop), and a matching `title` for the tooltip. Below 1024px the icon hides and the word shows, so phones keep worded buttons. Enter submits and Escape cancels, as before.
 
-**Icon form actions.** In the transactions table's form rows, Create, Save, and Cancel are square icon buttons (`.form-action`, `--primary` / `--secondary`) at `--action-button-size` (the edit fields' height, in rem; the column is sized from the same value) on desktop, so the Actions column stays narrow: `plus` for Create, `check` for Save, `x` for Cancel. Each keeps its word in a `.form-action__label` span, which is the accessible name (visually hidden on desktop), and a matching `title` for the tooltip. Below 1024px the icon hides and the word shows, so phones keep worded buttons. Enter submits and Escape cancels, as before.
+**Icon buttons stay separate.** A few buttons have no word to show and are sized by where they sit, so they don't use `.button`: the form actions above and the kebab trigger (`.menu-trigger`) share `--action-button-size`, which the transactions Actions column is sized from; the theme toggle (`.theme-toggle-btn`) and the phone menu button (`.sidebar-menu-btn`) sit on the honey header in white; and a flash's dismiss (`.flash__close`) takes its panel's colour. Give a new icon-only control its own rule only when it has a reason like these.
 
 ### Editable cells (transactions table)
 
@@ -176,7 +179,7 @@ Rules that came with it:
 ## Accessibility
 
 - Every control is reachable by keyboard, except a mouse shortcut that duplicates a reachable path (and then it says so in a comment).
-- Visible focus: a 2px honey ring (`color-mix` at 45%) with a 1px offset on custom controls.
+- Visible focus: a 2px ring with a 1px offset that contrasts at least 3:1 with the surface behind it. Buttons use solid `--accent-text`, which clears that in both themes; the older translucent honey ring (`color-mix` at 45%) falls short and is being replaced on the controls that still use it: the menu trigger and items, `.table-select`, the transaction form's icon buttons (`.form-action`), editable cells (`.cell-edit`), and the desktop edit form's inputs and selects.
 - Give icon-only and value-only buttons an accessible name (`aria-label`), and toggles `aria-pressed`.
 - Colour is never the only signal: the type indicator carries words and arrows, and balances carry signs.
 - Check contrast in both themes; the dark theme mutes borders, not text.
