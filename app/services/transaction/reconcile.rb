@@ -46,6 +46,22 @@ class Transaction::Reconcile
   # pattern and needs no regex operator on the column.
   MASK_EVIDENCE = "xx"
 
+  # Feeds disagree on padding: one pads a description with runs of spaces while another
+  # carries the same text single-spaced, so neither is a prefix of the other once the first
+  # run is reached and the raw prefix match abstains on one real-world event (#401). Every
+  # description comparison therefore collapses whitespace runs to a single space and trims
+  # both ends, on both sides, before comparing.
+  #
+  # Unlike MASKED_RUN_PATTERN this needs no evidence gate: collapsing whitespace only removes
+  # spacing, never a visible character, so two descriptions that differ in content still
+  # differ afterwards. The trim handles leading padding, which collapsing alone would leave
+  # as a single space that breaks the prefix comparison, and trailing padding, which would
+  # otherwise defeat the manual-entry exact match.
+  #
+  # A POSIX class rather than `\s`, so there is no backslash escaping to get right between
+  # Ruby, Arel quoting, and the server's string-literal settings.
+  WHITESPACE_RUN_PATTERN = "[[:space:]]+"
+
   def self.call(**kwargs)
     new(**kwargs).call
   end
@@ -210,6 +226,8 @@ class Transaction::Reconcile
     # survive for the case prefix_match was built for. OR-ing also makes #221 purely additive —
     # nothing that reconciles today can stop reconciling.
     #
+    # Both branches compare with whitespace runs collapsed (WHITESPACE_RUN_PATTERN, #401).
+    #
     # Sourced candidates only. manual_entry_clause keeps its exact-match rule (#117): collapsing
     # digit runs would let a user's manual placeholder be scooped up by an aggregator row that
     # differs only in an account number.
@@ -307,8 +325,10 @@ class Transaction::Reconcile
         .where(connection_id: connections_for(account_class).select(:id))
     end
 
+    # Still an exact match (#117): collapsing whitespace removes no visible character, so a
+    # manual placeholder can only be adopted by a description that reads the same.
     def case_insensitive_eq(column, value)
-      lower_col(column).eq(lower_quoted(value))
+      collapse_whitespace(lower_col(column)).eq(collapse_whitespace(lower_quoted(value)))
     end
 
     # Bidirectional case-insensitive "starts with" using LEFT/LENGTH instead of
@@ -322,12 +342,18 @@ class Transaction::Reconcile
     # equal `LOWER('')`, so a single blank stored description with the same
     # amount/day/account would be adopted under any nonblank importing
     # description. The forward branch is unaffected: `LEFT('', N) = ''` cannot
-    # equal a nonblank importing value (we early-return on blank @description).
+    # equal a nonblank importing value (we early-return on blank @description,
+    # which covers a whitespace-only one too).
+    #
+    # Both sides are whitespace-collapsed (#401), so the prefix length is the
+    # collapsed value's LENGTH() rather than a Ruby integer, and a stored
+    # description that is only whitespace collapses to '' and is caught by the
+    # same non-empty guard.
     def prefix_match(column, value)
-      column_lower = lower_col(column)
-      value_lower = lower_quoted(value)
+      column_lower = collapse_whitespace(lower_col(column))
+      value_lower = collapse_whitespace(lower_quoted(value))
 
-      column_starts_with_value = left_function(column_lower, value.length).eq(value_lower)
+      column_starts_with_value = left_function(column_lower, length_function(value_lower)).eq(value_lower)
       value_starts_with_column = length_function(column_lower).gt(0)
         .and(left_function(value_lower, length_function(column_lower)).eq(column_lower))
 
@@ -351,8 +377,8 @@ class Transaction::Reconcile
     # actually redacted. When the incoming value carries the mask the gate is satisfied in Ruby
     # and no column predicate is emitted at all.
     def normalized_prefix_match(column, value)
-      column_normalized = normalized(lower_col(column))
-      value_normalized = normalized(lower_quoted(value))
+      column_normalized = normalized(collapse_whitespace(lower_col(column)))
+      value_normalized = normalized(collapse_whitespace(lower_quoted(value)))
 
       column_starts_with_value = left_function(column_normalized, length_function(value_normalized))
         .eq(value_normalized)
@@ -378,6 +404,18 @@ class Transaction::Reconcile
         Arel::Nodes::Quoted.new(MASKED_RUN_PLACEHOLDER),
         Arel::Nodes::Quoted.new("g")
       ])
+    end
+
+    # BTRIM(REGEXP_REPLACE(node, WHITESPACE_RUN_PATTERN, ' ', 'g')). Like `normalized`, the
+    # pattern is a constant and the value side is a quoted literal.
+    def collapse_whitespace(node)
+      collapsed = Arel::Nodes::NamedFunction.new("REGEXP_REPLACE", [
+        node,
+        Arel::Nodes::Quoted.new(WHITESPACE_RUN_PATTERN),
+        Arel::Nodes::Quoted.new(" "),
+        Arel::Nodes::Quoted.new("g")
+      ])
+      Arel::Nodes::NamedFunction.new("BTRIM", [ collapsed ])
     end
 
     def left_function(node, length)

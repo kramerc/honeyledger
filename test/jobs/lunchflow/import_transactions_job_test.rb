@@ -603,6 +603,38 @@ class Lunchflow::ImportTransactionsJobTest < ActiveJob::TestCase
       "the off-by-two-day Lunch Flow copy should attach to the existing SimpleFIN row"
   end
 
+  test "attaches a single-spaced Lunch Flow merchant to a padded SimpleFIN description (#401)" do
+    lunchflow_account, bank_account = create_linked_lunchflow_account(remote_id: 5555, name: "Padded Card")
+    simplefin_account = Simplefin::Account.create!(
+      connection: simplefin_connections(:one), remote_id: "acc_padded_sf",
+      name: "Padded Card", currency: "USD", balance: "1000.00"
+    )
+    bank_account.account_sources.create!(sourceable: simplefin_account)
+
+    simplefin_transaction = Simplefin::Transaction.create!(
+      account: simplefin_account, remote_id: "sf_padded", amount: "-18.50",
+      description: "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE",
+      posted: 2.days.ago, transacted_at: 2.days.ago, pending: false
+    )
+    Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: simplefin_account.id)
+    original = simplefin_transaction.ledger_transactions.first!
+
+    lunchflow_transaction = Lunchflow::Transaction.create!(
+      account: lunchflow_account, remote_id: "lf_single_spaced", amount: "-18.50",
+      currency: "USD", description: "", merchant: "SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE",
+      pending: false, date: 2.days.ago.to_date
+    )
+
+    assert_no_difference -> { Transaction.count } do
+      Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lunchflow_account.id)
+    end
+
+    original.reload
+    assert_includes original.transaction_sources.map(&:sourceable), lunchflow_transaction
+    assert_equal "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE", original.description,
+      "first writer's description must remain canonical"
+  end
+
   test "attaches a Lunch Flow copy onto an auto-merged Simplefin payment a few days off (#158)" do
     lf_account, credit_card = create_linked_lunchflow_account(remote_id: 6666, name: "Dual Card")
     sf_account = Simplefin::Account.create!(

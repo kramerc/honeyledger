@@ -1490,7 +1490,93 @@ class Transaction::ReconcileTest < ActiveSupport::TestCase
     assert_equal second_orphan, reconcile_on.call(second_day)
   end
 
+  test "adopts a padded orphan when the importing description is single-spaced (#401)" do
+    orphan = create_aggregator_orphan(
+      remote_id: "padded_orphan",
+      description: "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE"
+    )
+
+    assert_equal orphan, reconcile_description("SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE")
+  end
+
+  test "adopts a single-spaced orphan when the importing description is padded (#401)" do
+    orphan = create_aggregator_orphan(
+      remote_id: "single_spaced_orphan",
+      description: "SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE"
+    )
+
+    assert_equal orphan, reconcile_description("SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE")
+  end
+
+  test "does not match padded descriptions that differ in a word (#401)" do
+    create_aggregator_orphan(
+      remote_id: "padded_different_word",
+      description: "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE"
+    )
+
+    assert_nil reconcile_description("SAMPLE VENDOR.COM      OTHER VENDOR.COM   OR SAMPLE")
+  end
+
+  test "adopts a padded orphan against a single-spaced truncation (#401)" do
+    # Lunch Flow truncates its merchant to 32 characters; the truncated single-spaced text
+    # must still be a prefix of the padded description once both are collapsed.
+    orphan = create_aggregator_orphan(
+      remote_id: "padded_truncated",
+      description: "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE"
+    )
+    truncated = "SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE"[0, 32]
+
+    assert_equal orphan, reconcile_description(truncated)
+  end
+
+  test "adopts an orphan whose description has leading padding (#401)" do
+    # Collapsing alone would leave a leading space, and " sample" is not a prefix of
+    # "sample"; the trim is what lines the two up.
+    orphan = create_aggregator_orphan(
+      remote_id: "leading_padding",
+      description: "   SAMPLE VENDOR.COM SAMPLE VENDOR.COM"
+    )
+
+    assert_equal orphan, reconcile_description("SAMPLE VENDOR.COM SAMPLE")
+  end
+
+  test "does not adopt an orphan whose stored description is only whitespace (#401)" do
+    create_aggregator_orphan(remote_id: "whitespace_only", description: "     ")
+
+    assert_nil reconcile_description("SAMPLE VENDOR")
+  end
+
+  test "manual-entry orphans match on exact description up to whitespace (#401)" do
+    orphan = Transaction.create!(
+      user: @user, src_account: @ledger_account, dest_account: @counterpart,
+      amount_minor: 5000, currency: @currency, description: "Manual   Entry ",
+      transacted_at: 2.days.ago
+    )
+
+    assert_equal orphan, reconcile_description("manual entry")
+  end
+
+  test "adopts a masked orphan whose padding differs from the importing description (#401)" do
+    orphan = create_aggregator_orphan(
+      remote_id: "masked_padded",
+      description: "TRANSFER FROM LINKED ACCOUNT    VS. AXX-XXX123-4 (Cash)"
+    )
+
+    assert_equal orphan, reconcile_description("TRANSFER FROM LINKED ACCOUNT VS. A01-234123-4 (Cash)")
+  end
+
   private
+
+    def reconcile_description(description)
+      Transaction::Reconcile.call(
+        ledger_account: @ledger_account,
+        ledger_side: :src,
+        amount_minor: 5000,
+        currency_id: @currency.id,
+        transacted_at: 2.days.ago,
+        description: description
+      )
+    end
 
     def create_aggregator_orphan(remote_id:, description:, amount_minor: 5000, transacted_at: 2.days.ago)
       # Derive the aggregator amount from amount_minor rather than hard-coding it, so a caller

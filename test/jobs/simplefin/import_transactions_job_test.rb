@@ -943,6 +943,53 @@ class Simplefin::ImportTransactionsJobTest < ActiveJob::TestCase
     assert_equal "Original LF Merchant", canonical_ledger_transaction.description, "first writer's description must remain canonical"
   end
 
+  test "attaches a padded SimpleFIN description to a single-spaced Lunch Flow merchant (#401)" do
+    simplefin_account, bank_account = create_linked_simplefin_account(remote_id: "acc_padded", name: "Padded Card")
+
+    lunchflow_account = Lunchflow::Account.create!(
+      connection: lunchflow_connections(:one),
+      remote_id: 5555,
+      name: "Padded Card",
+      institution_name: "Test Bank",
+      provider: "finicity",
+      currency: "USD",
+      status: "ACTIVE",
+      balance: "1000.00"
+    )
+    bank_account.account_sources.create!(sourceable: lunchflow_account)
+    lunchflow_transaction = Lunchflow::Transaction.create!(
+      account: lunchflow_account,
+      remote_id: "lf_single_spaced",
+      amount: "-18.50",
+      currency: "USD",
+      description: "",
+      merchant: "SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE",
+      pending: false,
+      date: 2.days.ago.to_date
+    )
+    Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lunchflow_account.id)
+    canonical_ledger_transaction = lunchflow_transaction.ledger_transactions.first!
+
+    padded_simplefin_transaction = Simplefin::Transaction.create!(
+      account: simplefin_account,
+      remote_id: "sf_padded",
+      amount: "-18.50",
+      description: "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE",
+      posted: 2.days.ago,
+      transacted_at: 2.days.ago,
+      pending: false
+    )
+
+    assert_no_difference "Transaction.count" do
+      Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: simplefin_account.id)
+    end
+
+    canonical_ledger_transaction.reload
+    assert_includes canonical_ledger_transaction.transaction_sources.map(&:sourceable), padded_simplefin_transaction
+    assert_equal "SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE", canonical_ledger_transaction.description,
+      "first writer's description must remain canonical"
+  end
+
   test "bumps the ledger transaction's synced_at when re-encountering a secondary SimpleFIN source" do
     # Set up: bank account linked to both Lunch Flow (canonical) and SimpleFIN.
     sf_account, bank_account = create_linked_simplefin_account(remote_id: "acc_secondary_sync", name: "Secondary Sync Bank")
