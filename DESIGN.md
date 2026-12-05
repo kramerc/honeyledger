@@ -179,7 +179,7 @@ Rules that came with it:
 ## Accessibility
 
 - Every control is reachable by keyboard, except a mouse shortcut that duplicates a reachable path (and then it says so in a comment).
-- Visible focus: a 2px ring with a 1px offset that contrasts at least 3:1 with the surface behind it. Buttons use solid `--accent-text`, which clears that in both themes; the older translucent honey ring (`color-mix` at 45%) falls short and is being replaced on the controls that still use it: the menu trigger and items, `.table-select`, the transaction form's icon buttons (`.form-action`), editable cells (`.cell-edit`), and the phone edit form's inputs and selects.
+- Visible focus: a 2px ring with a 1px offset that contrasts at least 3:1 with the surface behind it. Buttons use solid `--accent-text`, which clears that in both themes; the older translucent honey ring (`color-mix` at 45%) falls short and is being replaced on the controls that still use it: the menu trigger and items, `.table-select`, the transaction form's icon buttons (`.form-action`), editable cells (`.cell-edit`), and the desktop edit form's inputs and selects.
 - Give icon-only and value-only buttons an accessible name (`aria-label`), and toggles `aria-pressed`.
 - Colour is never the only signal: the type indicator carries words and arrows, and balances carry signs.
 - Check contrast in both themes; the dark theme mutes borders, not text.
