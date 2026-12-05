@@ -119,7 +119,7 @@ A row with several actions puts them behind a kebab trigger (`menu-trigger`, `lu
 
 Every button takes the shared `.button` classes (`buttons.css`); don't style a button in a page stylesheet. The base class is the **secondary** button, and modifiers change it:
 
-- **`.button`** (secondary): an outlined button: transparent with a 1px `--divider` border and `--bark-medium` weight-600 text at `0.8rem`, 4px radius, `6px 16px` padding; hover `--honey-light`; a translucent honey `:focus-visible` outline; disabled at half opacity.
+- **`.button`** (secondary): an outlined button: transparent with a 1px `--divider` border and `--bark-medium` weight-600 text at `0.8rem`, 4px radius, `6px 16px` padding; hover `--honey-light`; a solid 2px `--accent-text` `:focus-visible` outline with a 1px offset; disabled at half opacity.
 - **`--primary`:** `--honey-dark` fill, white text, hover `--honey`. The action that confirms, adds, or connects something: a form's submit, Connect, Add wallet, Link.
 - **`--danger`:** `--color-error` fill, white text, slightly darker on hover. Only for the step that confirms a destructive action, such as the selection bar's Confirm Delete.
 - **`--danger-text`:** `--color-negative` text on the outlined button, for the button that starts a removal (Disconnect, Remove, Unlink, Destroy).
@@ -179,7 +179,7 @@ Rules that came with it:
 ## Accessibility
 
 - Every control is reachable by keyboard, except a mouse shortcut that duplicates a reachable path (and then it says so in a comment).
-- Visible focus: a 2px honey ring (`color-mix` at 45%) with a 1px offset on custom controls.
+- Visible focus: a 2px ring with a 1px offset that contrasts at least 3:1 with the surface behind it. Buttons use solid `--accent-text`, which clears that in both themes; the older translucent honey ring (`color-mix` at 45%) on menus, table selects, and transaction cells falls short and is being replaced.
 - Give icon-only and value-only buttons an accessible name (`aria-label`), and toggles `aria-pressed`.
 - Colour is never the only signal: the type indicator carries words and arrows, and balances carry signs.
 - Check contrast in both themes; the dark theme mutes borders, not text.

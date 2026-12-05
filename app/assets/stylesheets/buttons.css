@@ -29,8 +29,10 @@ form.button_to {
   background: var(--honey-light);
 }
 
+/* Solid --accent-text keeps the ring above 3:1 on every surface in both
+   themes; the translucent honey ring elsewhere falls under it. */
 .button:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--honey) 45%, transparent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 1px;
 }
 
