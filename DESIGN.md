@@ -20,7 +20,7 @@ All colours are CSS custom properties on `:root` in `app/assets/stylesheets/appl
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--honey` | `#F59E0B` | same | Hover borders, focus rings, the brand accent |
+| `--honey` | `#F59E0B` | same | Hover borders, the brand accent |
 | `--honey-dark` | `#D97706` | same | Links, primary buttons, active markers |
 | `--honey-deeper` | `#92400E` | same | Header gradient end, source badge text |
 | `--honey-light` | `#FDE68A` | `#2D1C08` | Row hover, active sidebar link |
@@ -30,7 +30,7 @@ All colours are CSS custom properties on `:root` in `app/assets/stylesheets/appl
 | `--bark-medium` | `#44403C` | `#FDE68A` | Cell text, secondary text |
 | `--bark-light` | `#78716C` | `#A16207` | Muted text, placeholders, arrows |
 | `--divider` | `#F5E6C8` | `#3A2810` | Borders and rules |
-| `--accent-text` | `#92400E` | `#FCD34D` | Form labels, phone card labels, status markers |
+| `--accent-text` | `#92400E` | `#FCD34D` | Form labels, phone card labels, status markers, button focus rings |
 | `--color-positive` | `#15803D` | `#4ade80` | Money in, positive balances |
 | `--color-negative` | `#DC2626` | `#f87171` | Money out, negative balances, Delete |
 
@@ -111,7 +111,7 @@ A row with several actions puts them behind a kebab trigger (`menu-trigger`, `lu
 - Built on the Popover API: the menu is in the top layer, so the table's scroll box can't clip it. The browser closes it on an outside click or Escape; Escape (and Tab, or choosing an item that leaves the trigger visible) returns focus to the trigger, while an outside click leaves focus where the user clicked. The app requires a browser with the Popover API (Firefox 125+, via `allow_browser` in `ApplicationController`). CSS anchor positioning right-aligns it under the trigger, flipping above near the bottom of the window (and, on a viewport too short for either, pinning it to the bottom edge so every item stays reachable), before its first paint, so it never opens in one place and jumps to another; the view pairs the two with a per-row `anchor-name` / `position-anchor`. Don't position menus from the `toggle` event, which fires after the paint. Anchor placement needs both `anchor-name` and `position-try-fallbacks` (older Chromium can anchor but not flip); where either is missing, the controller places the menu by script, hidden until placed, and `menu.css` and the controller test for the same pair. The controller also closes the menu on scroll, focuses the first item on open (without scrolling, which would close it), moves between items with the arrow keys, Home, and End, activates the focused item on Space as well as Enter, and closes it once an item is chosen. An item that hides the trigger (Edit) moves focus to where the user goes next, here the edit form's first field.
 - Markup: the trigger is a `<button type="button" popovertarget=…>` with `aria-haspopup="menu"`, `aria-expanded`, and an `aria-label`; the menu is `role="menu"` and each action a `role="menuitem"` link that keeps its own Turbo or Stimulus behaviour (confirmations included).
 - Trigger: the same square as the form's icon buttons (`--action-button-size`, falling back to 28px outside the transactions table; 36px on phones), so the kebab lines up with Create and Save in the column; `--bark-light` at rest; on hover (only where the device can hover, since touch screens keep `:hover` after a tap) or while open, a `--field-border` outline, `--cream` fill, and `--honey-dark` icon.
-- Menu: `--cream`, 1px `--divider` border, 8px radius, and a soft shadow, the one floating surface besides the form error panel. Items are `0.875rem` `--bark-medium` text (`1rem` with taller rows on phones) with a `--honey-light` hover and focus; keyboard focus adds the standard 2px honey ring, inset, since the tint alone barely shows on the dark theme.
+- Menu: `--cream`, 1px `--divider` border, 8px radius, and a soft shadow, the one floating surface besides the form error panel. Items are `0.875rem` `--bark-medium` text (`1rem` with taller rows on phones) with a `--honey-light` hover and focus; keyboard focus adds a 2px ring, inset (still the translucent honey one; see Accessibility), since the tint alone barely shows on the dark theme.
 - Order: the everyday action first (Edit), then state changes (Exclude or Restore, Unmerge), then a divider and Delete in `--color-negative`, always last.
 - Only actions that apply to the row are listed; don't show disabled items.
 
@@ -179,7 +179,7 @@ Rules that came with it:
 ## Accessibility
 
 - Every control is reachable by keyboard, except a mouse shortcut that duplicates a reachable path (and then it says so in a comment).
-- Visible focus: a 2px ring with a 1px offset that contrasts at least 3:1 with the surface behind it. Buttons use solid `--accent-text`, which clears that in both themes; the older translucent honey ring (`color-mix` at 45%) on menus, table selects, and transaction cells falls short and is being replaced.
+- Visible focus: a 2px ring with a 1px offset that contrasts at least 3:1 with the surface behind it. Buttons use solid `--accent-text`, which clears that in both themes; the older translucent honey ring (`color-mix` at 45%) falls short and is being replaced on the controls that still use it: the menu trigger and items, `.table-select`, the transaction form's icon buttons (`.form-action`), editable cells (`.cell-edit`), and the phone edit form's inputs and selects.
 - Give icon-only and value-only buttons an accessible name (`aria-label`), and toggles `aria-pressed`.
 - Colour is never the only signal: the type indicator carries words and arrows, and balances carry signs.
 - Check contrast in both themes; the dark theme mutes borders, not text.

@@ -5,6 +5,7 @@ class ButtonsTest < ApplicationSystemTestCase
     test "a keyboard-focused button shows a solid accent-text ring in the #{theme} theme" do
       visit new_session_path
       page.execute_script("document.documentElement.dataset.theme = '#{theme}'")
+      assert_equal theme, page.evaluate_script("getComputedStyle(document.documentElement).colorScheme")
 
       find_field("Password").send_keys(:tab)
       assert_selector "input[type=submit][value='Log in']:focus"
