@@ -944,7 +944,7 @@ class Simplefin::ImportTransactionsJobTest < ActiveJob::TestCase
   end
 
   test "attaches a padded SimpleFIN description to a single-spaced Lunch Flow merchant (#401)" do
-    sf_account, bank_account = create_linked_simplefin_account(remote_id: "acc_padded", name: "Padded Card")
+    simplefin_account, bank_account = create_linked_simplefin_account(remote_id: "acc_padded", name: "Padded Card")
 
     lunchflow_account = Lunchflow::Account.create!(
       connection: lunchflow_connections(:one),
@@ -970,8 +970,8 @@ class Simplefin::ImportTransactionsJobTest < ActiveJob::TestCase
     Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lunchflow_account.id)
     canonical_ledger_transaction = lunchflow_transaction.ledger_transactions.first!
 
-    padded_sf_transaction = Simplefin::Transaction.create!(
-      account: sf_account,
+    padded_simplefin_transaction = Simplefin::Transaction.create!(
+      account: simplefin_account,
       remote_id: "sf_padded",
       amount: "-18.50",
       description: "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE",
@@ -981,11 +981,11 @@ class Simplefin::ImportTransactionsJobTest < ActiveJob::TestCase
     )
 
     assert_no_difference "Transaction.count" do
-      Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+      Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: simplefin_account.id)
     end
 
     canonical_ledger_transaction.reload
-    assert_includes canonical_ledger_transaction.transaction_sources.map(&:sourceable), padded_sf_transaction
+    assert_includes canonical_ledger_transaction.transaction_sources.map(&:sourceable), padded_simplefin_transaction
     assert_equal "SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE", canonical_ledger_transaction.description,
       "first writer's description must remain canonical"
   end
