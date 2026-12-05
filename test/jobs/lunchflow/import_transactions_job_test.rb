@@ -603,6 +603,38 @@ class Lunchflow::ImportTransactionsJobTest < ActiveJob::TestCase
       "the off-by-two-day Lunch Flow copy should attach to the existing SimpleFIN row"
   end
 
+  test "attaches a single-spaced Lunch Flow merchant to a padded SimpleFIN description (#401)" do
+    lf_account, bank_account = create_linked_lunchflow_account(remote_id: 5555, name: "Padded Card")
+    sf_account = Simplefin::Account.create!(
+      connection: simplefin_connections(:one), remote_id: "acc_padded_sf",
+      name: "Padded Card", currency: "USD", balance: "1000.00"
+    )
+    bank_account.account_sources.create!(sourceable: sf_account)
+
+    sf_transaction = Simplefin::Transaction.create!(
+      account: sf_account, remote_id: "sf_padded", amount: "-18.50",
+      description: "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE",
+      posted: 2.days.ago, transacted_at: 2.days.ago, pending: false
+    )
+    Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+    original = sf_transaction.ledger_transactions.first!
+
+    lf_transaction = Lunchflow::Transaction.create!(
+      account: lf_account, remote_id: "lf_single_spaced", amount: "-18.50",
+      currency: "USD", description: "", merchant: "SAMPLE VENDOR.COM SAMPLE VENDOR.COM OR SAMPLE",
+      pending: false, date: 2.days.ago.to_date
+    )
+
+    assert_no_difference -> { Transaction.count } do
+      Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lf_account.id)
+    end
+
+    original.reload
+    assert_includes original.transaction_sources.map(&:sourceable), lf_transaction
+    assert_equal "SAMPLE VENDOR.COM      SAMPLE VENDOR.COM   OR SAMPLE", original.description,
+      "first writer's description must remain canonical"
+  end
+
   test "attaches a Lunch Flow copy onto an auto-merged Simplefin payment a few days off (#158)" do
     lf_account, credit_card = create_linked_lunchflow_account(remote_id: 6666, name: "Dual Card")
     sf_account = Simplefin::Account.create!(
