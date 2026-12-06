@@ -77,26 +77,6 @@
   text-decoration: underline;
 }
 
-.passkeys .actions form.button_to {
-  margin: 0;
-  display: inline;
-}
-
-.passkeys .actions button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-family: inherit;
-  font-size: 0.8rem;
-  color: var(--color-negative);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.passkeys .actions button:hover {
-  text-decoration: underline;
-}
-
 /* ========== Mobile (< 768px): collapse each row to a card ========== */
 @media (max-width: 767px) {
   .passkeys {

@@ -4,7 +4,7 @@
   <span class="selection-bar__count" data-accounts--selection-target="count"></span>
   <span class="selection-bar__message" data-accounts--selection-target="message"></span>
 
-  <button type="button" class="selection-bar__btn selection-bar__btn--primary"
+  <button type="button" class="button button--primary"
           data-accounts--selection-target="mergeButton"
           data-action="accounts--selection#showConfirmation"
           disabled>
@@ -12,14 +12,14 @@
   </button>
 
   <%# Delete is revealed only when every checked account is empty (see updateBar). %>
-  <button type="button" class="selection-bar__btn selection-bar__btn--danger"
+  <button type="button" class="button button--danger"
           data-accounts--selection-target="deleteButton"
           data-action="accounts--selection#confirmDeleteSelected"
           hidden>
     Delete
   </button>
 
-  <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+  <button type="button" class="button"
           data-action="accounts--selection#cancel">
     Cancel
   </button>
@@ -57,8 +57,8 @@
       </p>
 
       <div class="selection-confirmation__actions">
-        <button type="submit" class="selection-bar__btn selection-bar__btn--primary">Confirm merge</button>
-        <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+        <button type="submit" class="button button--primary">Confirm merge</button>
+        <button type="button" class="button"
                 data-action="accounts--selection#cancel">Cancel</button>
       </div>
     <% end %>
@@ -99,9 +99,9 @@
     </p>
 
     <div class="selection-confirmation__actions">
-      <button type="button" class="selection-bar__btn selection-bar__btn--danger"
+      <button type="button" class="button button--danger"
               data-action="accounts--selection#submitCleanup">Delete empty accounts</button>
-      <button type="button" class="selection-bar__btn selection-bar__btn--secondary"
+      <button type="button" class="button"
               data-action="accounts--selection#cancel">Cancel</button>
     </div>
   </div>

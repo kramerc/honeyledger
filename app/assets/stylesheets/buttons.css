@@ -1,0 +1,99 @@
+/* Shared buttons (DESIGN.md, Buttons). The base class is the secondary,
+   outlined button; modifiers make it primary, danger, smaller, or a
+   link-styled text button. */
+
+/* button_to wraps its button in a form; let it sit inline like the button
+   itself. Forms that pass their own form_class (the Cleared toggle) don't
+   carry button_to and keep their own layout. */
+form.button_to {
+  display: inline-block;
+  margin: 0;
+}
+
+.button {
+  padding: 6px 16px;
+  border: 1px solid var(--divider);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--bark-medium);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: normal;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--honey-light);
+}
+
+/* Solid --accent-text keeps the ring above 3:1 on every surface in both
+   themes; the translucent honey ring elsewhere falls under it. */
+.button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The action that confirms, adds, or connects something. */
+.button--primary {
+  border-color: transparent;
+  background: var(--honey-dark);
+  color: #fff;
+}
+
+.button--primary:hover:not(:disabled) {
+  background: var(--honey);
+}
+
+/* Confirms a destructive action, such as a bulk delete. */
+.button--danger {
+  border-color: transparent;
+  background: var(--color-error);
+  color: #fff;
+}
+
+.button--danger:hover:not(:disabled) {
+  background: var(--color-error);
+  filter: brightness(0.92);
+}
+
+/* Starts a destructive action: reads red, like a Delete link. */
+.button--danger-text {
+  color: var(--color-negative);
+}
+
+/* In table cells and inline lists. */
+.button--small {
+  padding: 3px 10px;
+  line-height: 1.5;
+}
+
+/* Looks like a link: no border, fill, or padding, and the weight of the
+   links beside it. */
+.button--text,
+.button--text:hover:not(:disabled) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.button--text {
+  font-weight: normal;
+}
+
+.button--text:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}
