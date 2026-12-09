@@ -1,4 +1,22 @@
 module IntegrationsHelper
+  # A connection's refresh button. While a requested refresh has not run yet
+  # it reads "Refresh queued" and is disabled, keeping its place in the row.
+  # With a subject, the accessible name says which connection it refreshes.
+  def refresh_button(path, queued:, label: "Refresh", subject: nil)
+    text = queued ? "Refresh queued" : label
+    options = { class: "button button--small", disabled: queued }
+    options[:"aria-label"] = "#{text}: #{subject}" if subject
+    button_to text, path, **options
+  end
+
+  # Opts a page into reloading itself when one of the user's connections
+  # finishes a refresh (RefreshTrackable broadcasts it), so a "Refresh queued"
+  # button turns back into the new result without a manual reload.
+  def connection_refresh_listener
+    turbo_refreshes_with method: :morph, scroll: :preserve
+    turbo_stream_from current_user, :connections
+  end
+
   # Formats the balance an aggregator reported for one of its accounts, in the
   # currency the aggregator reported it in. That can differ from the linked
   # ledger account's currency, so this deliberately avoids `ledger_currency` and

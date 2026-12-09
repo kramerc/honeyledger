@@ -1,3 +1,4 @@
+<%= connection_refresh_listener %>
 <h1>Integrations</h1>
 
 <p><%= link_to "CSV imports", csv_imports_path %> — past CSV uploads across all your accounts. Start a new one from any account's transactions page.</p>
@@ -21,7 +22,7 @@
           <td class="nowrap"><%= @simplefin_connection.refreshed_at ? @simplefin_connection.refreshed_at.strftime("%B %d, %Y %I:%M %p") : "Never" %></td>
           <td>
             <div class="table-actions">
-              <%= button_to "Refresh", refresh_simplefin_connection_path, class: "button button--small" %>
+              <%= refresh_button refresh_simplefin_connection_path, queued: @simplefin_connection.refresh_queued? %>
               <%= button_to "Disconnect", simplefin_connection_path, method: :delete, class: "button button--small button--danger-text", data: { turbo_confirm: "Are you sure you want to disconnect from SimpleFIN?" } %>
             </div>
           </td>
@@ -37,7 +38,7 @@
           <td class="nowrap"><%= @lunchflow_connection.refreshed_at ? @lunchflow_connection.refreshed_at.strftime("%B %d, %Y %I:%M %p") : "Never" %></td>
           <td>
             <div class="table-actions">
-              <%= button_to "Refresh", refresh_lunchflow_connection_path, class: "button button--small" %>
+              <%= refresh_button refresh_lunchflow_connection_path, queued: @lunchflow_connection.refresh_queued? %>
               <%= button_to "Disconnect", lunchflow_connection_path, method: :delete, class: "button button--small button--danger-text", data: { turbo_confirm: "Are you sure you want to disconnect from Lunch Flow?" } %>
             </div>
           </td>
@@ -62,7 +63,7 @@
           <td class="nowrap"><%= blockchain_connection.refreshed_at ? blockchain_connection.refreshed_at.strftime("%B %d, %Y %I:%M %p") : "Never" %></td>
           <td>
             <div class="table-actions">
-              <%= button_to "Refresh", refresh_blockchain_connection_path(blockchain_connection), class: "button button--small", "aria-label": "Refresh #{blockchain_connection.name}" %>
+              <%= refresh_button refresh_blockchain_connection_path(blockchain_connection), queued: blockchain_connection.refresh_queued?, subject: blockchain_connection.name %>
               <%= button_to "Edit", edit_blockchain_connection_path(blockchain_connection), method: :get, class: "button button--small", "aria-label": "Edit #{blockchain_connection.name}" %>
               <%= button_to "Remove", blockchain_connection_path(blockchain_connection), method: :delete, class: "button button--small button--danger-text", "aria-label": "Remove #{blockchain_connection.name}", data: { turbo_confirm: "Stop tracking this wallet? Its imported ledger transactions stay." } %>
             </div>

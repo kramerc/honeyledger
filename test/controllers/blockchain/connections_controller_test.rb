@@ -129,6 +129,7 @@ class Blockchain::ConnectionsControllerTest < ActionDispatch::IntegrationTest
       post refresh_blockchain_connection_url(connection)
     end
     assert_redirected_to integrations_url
+    assert_not_nil connection.reload.refresh_requested_at
   end
 
   test "refresh returns to the dashboard when started from there" do

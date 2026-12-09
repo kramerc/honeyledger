@@ -3,6 +3,24 @@ require "test_helper"
 class IntegrationsHelperTest < ActionView::TestCase
   include CurrenciesHelper
 
+  test "refresh_button offers a live refresh until one is queued" do
+    render inline: "<%= refresh_button '/refresh', queued: false, label: 'Refresh now', subject: 'Cold storage' %>"
+
+    assert_select "button[aria-label='Refresh now: Cold storage']:not([disabled])", text: "Refresh now"
+  end
+
+  test "refresh_button is disabled and says so while a refresh is queued" do
+    render inline: "<%= refresh_button '/refresh', queued: true, subject: 'Cold storage' %>"
+
+    assert_select "button[disabled][aria-label='Refresh queued: Cold storage']", text: "Refresh queued"
+  end
+
+  test "refresh_button leaves the accessible name to the text without a subject" do
+    render inline: "<%= refresh_button '/refresh', queued: false %>"
+
+    assert_select "button:not([aria-label])", text: "Refresh"
+  end
+
   test "aggregator_balance formats a SimpleFIN balance in its currency" do
     assert_equal "$1,000.00", aggregator_balance(simplefin_accounts(:linked_one))
   end

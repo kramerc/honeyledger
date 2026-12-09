@@ -1,6 +1,8 @@
 require "application_system_test_case"
 
 class DashboardsTest < ApplicationSystemTestCase
+  include ActiveJob::TestHelper
+
   test "signed out, the home page offers login and sign-up" do
     visit root_path
 
@@ -66,6 +68,33 @@ class DashboardsTest < ApplicationSystemTestCase
 
     assert_text "SimpleFIN refresh enqueued."
     assert_current_path dashboard_path
+    within(".dashboard__attention-item", text: "SimpleFIN was last refreshed 5 days ago") do
+      assert_button "Refresh queued", disabled: true
+      assert_selector "button[aria-label='Refresh queued: SimpleFIN']"
+    end
+
+    # The queued state survives a reload, until the job records its run.
+    visit dashboard_path
+    within(".dashboard__attention-item", text: "SimpleFIN was last refreshed 5 days ago") do
+      assert_button "Refresh queued", disabled: true
+    end
+  end
+
+  test "a finished refresh updates the dashboard without a reload" do
+    user = users(:one)
+    user.lunchflow_connection.update!(error: nil, refreshed_at: 1.hour.ago)
+    user.simplefin_connection.update!(refreshed_at: 5.days.ago)
+    user.simplefin_connection.mark_refresh_requested
+    sign_in_as(user)
+
+    assert_button "Refresh queued", disabled: true
+    # Wait for the cable subscription before the job's broadcast goes out.
+    assert_selector "turbo-cable-stream-source[connected]", visible: :all
+
+    perform_enqueued_jobs { user.simplefin_connection.update!(refreshed_at: Time.current) }
+
+    assert_no_text "SimpleFIN was last refreshed"
+    assert_no_button "Refresh queued"
   end
 
   test "on a phone a long wallet name wraps instead of pushing Refresh now off screen" do

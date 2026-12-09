@@ -122,6 +122,7 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
 
   test "refreshes stale connections when no ID provided" do
     @lunchflow_connection.update!(refreshed_at: 2.days.ago)
+    @lunchflow_connection.mark_refresh_requested
 
     mock_client = Minitest::Mock.new
 
@@ -135,9 +136,11 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
 
     @lunchflow_connection.reload
     assert @lunchflow_connection.refreshed_at > 1.minute.ago
+    assert_not @lunchflow_connection.refresh_queued?
   end
 
   test "stores error and continues when API call fails" do
+    @lunchflow_connection.mark_refresh_requested
     mock_client = Minitest::Mock.new
 
     def mock_client.accounts
@@ -151,6 +154,7 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     @lunchflow_connection.reload
     assert_equal "Active subscription required.", @lunchflow_connection.error
     assert_not_nil @lunchflow_connection.refreshed_at
+    assert_not @lunchflow_connection.refresh_queued?
   end
 
   test "enqueues import jobs for linked accounts after refresh" do

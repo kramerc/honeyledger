@@ -145,8 +145,20 @@ class DashboardTest < ActiveSupport::TestCase
       items = @dashboard.attention_items
       assert_equal [ refresh_simplefin_connection_path, refresh_lunchflow_connection_path, refresh_blockchain_connection_path(wallet) ],
         items.map(&:refresh_path)
-      assert_equal [ "Refresh now: SimpleFIN", "Refresh now: Lunch Flow", "Refresh now: Cold storage" ], items.map(&:refresh_label)
+      assert_equal [ "SimpleFIN", "Lunch Flow", "Cold storage" ], items.map(&:refresh_subject)
       assert items.all?(&:refreshable?)
+      assert items.none?(&:refresh_queued?)
+    end
+  end
+
+  test "a stale connection whose refresh was requested says so until the refresh runs" do
+    travel_to Time.zone.local(2026, 11, 27, 12) do
+      connection = @user.create_simplefin_connection!(demo: true, url: "https://example.com", refreshed_at: 5.days.ago)
+      connection.mark_refresh_requested
+
+      item = Dashboard.new(@user).attention_items.sole
+      assert item.refreshable?
+      assert item.refresh_queued?
     end
   end
 
