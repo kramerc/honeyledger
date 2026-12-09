@@ -88,13 +88,28 @@ class DashboardsTest < ApplicationSystemTestCase
     sign_in_as(user)
 
     assert_button "Refresh queued", disabled: true
-    # Wait for the cable subscription before the job's broadcast goes out.
-    assert_selector "turbo-cable-stream-source[connected]", visible: :all
+    # Wait for the page's own subscription before the job's broadcast goes out.
+    # The sidebar keeps a separate one outside <main>.
+    within("main") { assert_selector "turbo-cable-stream-source[connected]", visible: :all }
 
     perform_enqueued_jobs { user.simplefin_connection.update!(refreshed_at: Time.current) }
 
     assert_no_text "SimpleFIN was last refreshed"
     assert_no_button "Refresh queued"
+  end
+
+  test "an open dashboard brings Refresh now back when a queued refresh never reports in" do
+    user = users(:one)
+    user.lunchflow_connection.update!(error: nil, refreshed_at: 1.hour.ago)
+    user.simplefin_connection.update!(refreshed_at: 5.days.ago)
+    # Requested long enough ago that the queued state lapses two seconds after load.
+    user.simplefin_connection.update_column(:refresh_requested_at, RefreshTrackable::QUEUED_FOR.ago + 2.seconds)
+    sign_in_as(user)
+
+    within(".dashboard__attention-item", text: "SimpleFIN was last refreshed 5 days ago") do
+      assert_button "Refresh queued", disabled: true
+      using_wait_time(10) { assert_button "Refresh now", disabled: false }
+    end
   end
 
   test "on a phone a long wallet name wraps instead of pushing Refresh now off screen" do

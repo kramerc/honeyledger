@@ -63,6 +63,18 @@ class RefreshTrackableTest < ActiveSupport::TestCase
     end
   end
 
+  test "refresh_queued_until is when the queued state lapses, and nil when nothing waits" do
+    assert_nil @connection.refresh_queued_until
+
+    freeze_time do
+      @connection.mark_refresh_requested
+      assert_equal Time.current + RefreshTrackable::QUEUED_FOR, @connection.refresh_queued_until
+
+      @connection.update!(refreshed_at: Time.current)
+      assert_nil @connection.refresh_queued_until
+    end
+  end
+
   test "a recorded run tells the user's connection pages to reload" do
     stream = stream_name_from([ @connection.user, :connections ])
 

@@ -12,7 +12,7 @@
           <li class="<%= class_names("dashboard__attention-item", "dashboard__attention-item--error": item.error?) %>">
             <%= link_to item.message, item.path %>
             <% if item.refreshable? %>
-              <%= refresh_button item.refresh_path, queued: item.refresh_queued?, label: "Refresh now", subject: item.refresh_subject %>
+              <%= refresh_button item.refresh_path, queued_until: item.refresh_queued_until, label: "Refresh now", subject: item.refresh_subject %>
             <% end %>
           </li>
         <% end %>

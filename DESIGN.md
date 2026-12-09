@@ -168,7 +168,7 @@ Rules that came with it:
 - Flashes: an 8px-radius panel with a 4px left border in the feedback colour, dismissible.
 - Empty states: `--honey-pale` panel, 8px radius, centred, with the next action as a link. Treat emptiness as a prompt to act, not a mood.
 - Attention lists (the dashboard's "Needs attention"): one linked line per problem inside an 8px-radius `--divider` box, errors first in `--text-error`, notices as ordinary links. A line whose fix is one click (a stale connection's "Refresh now") carries that one secondary button at its right end, and the action returns to the dashboard. With nothing to show, a single muted line replaces the box.
-- Queued work: a button whose action only enqueues a job (a connection's refresh, on the dashboard and the Integrations page) is replaced by the same button, disabled and reading "Refresh queued", until the job records its run. The page then reloads itself through a Turbo refresh broadcast, so the result appears without a manual reload. The flash still confirms the click.
+- Queued work: a button whose action only enqueues a job (a connection's refresh, on the dashboard and the Integrations page) is replaced by the same button, disabled and reading "Refresh queued", until the job records its run. The page then reloads itself through a Turbo refresh broadcast, and again when the imports that refresh enqueued finish, so the result appears without a manual reload. If the job never reports in, the queued state lapses after 15 minutes and an open page reloads itself then to bring the button back. The flash still confirms the click.
 
 ## Phones
 

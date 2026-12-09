@@ -1,6 +1,12 @@
 class Simplefin::ImportTransactionsJob < ApplicationJob
   queue_as :default
 
+  # Runs after the refresh that enqueued it has already reloaded the user's
+  # pages, so reload them again for the balances and rows booked here.
+  after_perform do |job|
+    Simplefin::Account.find_by(id: job.arguments.first[:simplefin_account_id])&.connection&.broadcast_connections_refresh
+  end
+
   def perform(simplefin_account_id:)
     return unless AccountSource.exists?(sourceable_type: "Simplefin::Account", sourceable_id: simplefin_account_id)
 

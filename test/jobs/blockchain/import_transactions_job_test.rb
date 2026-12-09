@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Blockchain::ImportTransactionsJobTest < ActiveJob::TestCase
+  include Turbo::Streams::StreamName
+
   setup do
     @user = users(:one)
     @blockchain_account = blockchain_accounts(:xpub_wallet_btc)
@@ -278,6 +280,16 @@ class Blockchain::ImportTransactionsJobTest < ActiveJob::TestCase
 
     assert_equal 1_249_559_000_000_000_001, ledger_account.reload.balance_minor
     assert_equal eth_account.balance_minor, ledger_account.balance_minor
+  end
+
+  test "reloads the user's connection pages once the import finishes" do
+    stream = stream_name_from([ @user, :connections ])
+
+    perform_enqueued_jobs(only: Turbo::Streams::BroadcastStreamJob) do
+      assert_broadcasts(stream, 1) do
+        perform
+      end
+    end
   end
 
   private

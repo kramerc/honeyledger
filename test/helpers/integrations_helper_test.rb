@@ -4,19 +4,23 @@ class IntegrationsHelperTest < ActionView::TestCase
   include CurrenciesHelper
 
   test "refresh_button offers a live refresh until one is queued" do
-    render inline: "<%= refresh_button '/refresh', queued: false, label: 'Refresh now', subject: 'Cold storage' %>"
+    render inline: "<%= refresh_button '/refresh', queued_until: nil, label: 'Refresh now', subject: 'Cold storage' %>"
 
     assert_select "button[aria-label='Refresh now: Cold storage']:not([disabled])", text: "Refresh now"
+    assert_select "form[data-controller]", count: 0
   end
 
-  test "refresh_button is disabled and says so while a refresh is queued" do
-    render inline: "<%= refresh_button '/refresh', queued: true, subject: 'Cold storage' %>"
+  test "refresh_button is disabled and says so while a refresh is queued, reloading when that lapses" do
+    queued_until = Time.zone.local(2026, 12, 8, 12, 15)
+    render inline: "<%= refresh_button '/refresh', queued_until: queued_until, subject: 'Cold storage' %>", locals: { queued_until: queued_until }
 
-    assert_select "button[disabled][aria-label='Refresh queued: Cold storage']", text: "Refresh queued"
+    assert_select "form[data-controller='reload-at'][data-reload-at-time-value='#{queued_until.iso8601}']" do
+      assert_select "button[disabled][aria-label='Refresh queued: Cold storage']", text: "Refresh queued"
+    end
   end
 
   test "refresh_button leaves the accessible name to the text without a subject" do
-    render inline: "<%= refresh_button '/refresh', queued: false %>"
+    render inline: "<%= refresh_button '/refresh', queued_until: nil %>"
 
     assert_select "button:not([aria-label])", text: "Refresh"
   end

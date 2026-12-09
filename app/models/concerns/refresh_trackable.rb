@@ -5,7 +5,9 @@ module RefreshTrackable
   extend ActiveSupport::Concern
 
   # A job that dies before writing refreshed_at would otherwise hide the
-  # refresh button for good; after this long it comes back.
+  # refresh button for good; after this long it comes back. An open page
+  # reloads itself at that moment (refresh_queued_until), since no broadcast
+  # will arrive.
   QUEUED_FOR = 15.minutes
 
   included do
@@ -20,14 +22,23 @@ module RefreshTrackable
   end
 
   def refresh_queued?
-    return false if refresh_requested_at.nil? || refresh_requested_at < QUEUED_FOR.ago
-
-    refreshed_at.nil? || refreshed_at < refresh_requested_at
+    refresh_queued_until.present?
   end
 
-  private
+  # When the queued state lapses if the job never records its run; nil when
+  # no refresh is waiting.
+  def refresh_queued_until
+    return if refresh_requested_at.nil?
+    return if refreshed_at.present? && refreshed_at >= refresh_requested_at
 
-    def broadcast_connections_refresh
-      broadcast_refresh_later_to(user, :connections)
-    end
+    expires_at = refresh_requested_at + QUEUED_FOR
+    expires_at if expires_at > Time.current
+  end
+
+  # Reloads the user's open dashboard and Integrations pages. Also sent once
+  # an import job has booked a refresh's transactions, which happens after
+  # refreshed_at is written and changes net worth and recent activity.
+  def broadcast_connections_refresh
+    broadcast_refresh_later_to(user, :connections)
+  end
 end

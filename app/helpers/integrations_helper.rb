@@ -2,10 +2,14 @@ module IntegrationsHelper
   # A connection's refresh button. While a requested refresh has not run yet
   # it reads "Refresh queued" and is disabled, keeping its place in the row.
   # With a subject, the accessible name says which connection it refreshes.
-  def refresh_button(path, queued:, label: "Refresh", subject: nil)
+  # queued_until is RefreshTrackable#refresh_queued_until: the page reloads
+  # itself then, bringing the live button back if the job never reported in.
+  def refresh_button(path, queued_until:, label: "Refresh", subject: nil)
+    queued = queued_until.present?
     text = queued ? "Refresh queued" : label
     options = { class: "button button--small", disabled: queued }
     options[:"aria-label"] = "#{text}: #{subject}" if subject
+    options[:form] = { data: { controller: "reload-at", reload_at_time_value: queued_until.iso8601 } } if queued
     button_to text, path, **options
   end
 
