@@ -102,13 +102,15 @@ class DashboardsTest < ApplicationSystemTestCase
     user = users(:one)
     user.lunchflow_connection.update!(error: nil, refreshed_at: 1.hour.ago)
     user.simplefin_connection.update!(refreshed_at: 5.days.ago)
-    # Requested long enough ago that the queued state lapses two seconds after load.
-    user.simplefin_connection.update_column(:refresh_requested_at, RefreshTrackable::QUEUED_FOR.ago + 2.seconds)
+    # Requested long enough ago that the queued state lapses a few seconds from
+    # now, leaving sign-in time to render the queued button first even on a
+    # busy parallel run.
+    user.simplefin_connection.update_column(:refresh_requested_at, RefreshTrackable::QUEUED_FOR.ago + 6.seconds)
     sign_in_as(user)
 
     within(".dashboard__attention-item", text: "SimpleFIN was last refreshed 5 days ago") do
       assert_button "Refresh queued", disabled: true
-      using_wait_time(10) { assert_button "Refresh now", disabled: false }
+      using_wait_time(20) { assert_button "Refresh now", disabled: false }
     end
   end
 
