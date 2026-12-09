@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Simplefin::ImportTransactionsJobTest < ActiveJob::TestCase
+  include Turbo::Streams::StreamName
+
   setup do
     @user = users(:one)
     @currency = currencies(:usd)
@@ -1460,6 +1462,17 @@ class Simplefin::ImportTransactionsJobTest < ActiveJob::TestCase
     Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
 
     assert_equal 10_000, bank_account.reload.balance_minor
+  end
+
+  test "reloads the user's connection pages once the import finishes" do
+    sf_account, _bank_account = create_linked_simplefin_account
+    stream = stream_name_from([ sf_account.connection.user, :connections ])
+
+    perform_enqueued_jobs(only: Turbo::Streams::BroadcastStreamJob) do
+      assert_broadcasts(stream, 1) do
+        Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+      end
+    end
   end
 
   private

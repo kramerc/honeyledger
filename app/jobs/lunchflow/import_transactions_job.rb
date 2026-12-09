@@ -1,6 +1,12 @@
 class Lunchflow::ImportTransactionsJob < ApplicationJob
   queue_as :default
 
+  # Runs after the refresh that enqueued it has already reloaded the user's
+  # pages, so reload them again for the balances and rows booked here.
+  after_perform do |job|
+    Lunchflow::Account.find_by(id: job.arguments.first[:lunchflow_account_id])&.connection&.broadcast_connections_refresh
+  end
+
   def perform(lunchflow_account_id:)
     return unless AccountSource.exists?(sourceable_type: "Lunchflow::Account", sourceable_id: lunchflow_account_id)
 

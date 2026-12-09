@@ -1,4 +1,6 @@
 class Simplefin::Connection < ApplicationRecord
+  include RefreshTrackable
+
   belongs_to :user
   has_many :accounts, dependent: :destroy
   has_many :transactions, through: :accounts
@@ -35,6 +37,7 @@ class Simplefin::Connection < ApplicationRecord
   end
 
   def refresh
+    mark_refresh_requested
     Simplefin::RefreshJob.perform_later(self.id)
   end
 

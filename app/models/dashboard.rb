@@ -11,10 +11,16 @@ class Dashboard
     "DISCONNECTED" => "is disconnected"
   }.freeze
 
-  # A stale connection also carries a refresh_path for its "Refresh now" button.
-  AttentionItem = Data.define(:message, :path, :severity, :refresh_path, :refresh_label) do
-    def initialize(message:, path:, severity:, refresh_path: nil, refresh_label: nil)
+  # A stale connection also carries a refresh_path for its "Refresh now"
+  # button, the connection's name for that button's accessible name, and
+  # until when a refresh it asked for counts as waiting to run.
+  AttentionItem = Data.define(:message, :path, :severity, :refresh_path, :refresh_subject, :refresh_queued_until) do
+    def initialize(message:, path:, severity:, refresh_path: nil, refresh_subject: nil, refresh_queued_until: nil)
       super
+    end
+
+    def refresh_queued?
+      refresh_queued_until.present?
     end
 
     def error?
@@ -145,7 +151,7 @@ class Dashboard
         days = ((Time.current - connection.refreshed_at) / 1.day).floor
         "#{name} was last refreshed #{pluralize(days, "day")} ago"
       end
-      notice(message, refresh_path: refresh_path, refresh_label: "Refresh now: #{name}")
+      notice(message, refresh_path: refresh_path, refresh_subject: name, refresh_queued_until: connection.refresh_queued_until)
     end
 
     def error(message)

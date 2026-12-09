@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Lunchflow::ImportTransactionsJobTest < ActiveJob::TestCase
+  include Turbo::Streams::StreamName
+
   setup do
     @user = users(:one)
     @currency = currencies(:usd)
@@ -869,6 +871,17 @@ class Lunchflow::ImportTransactionsJobTest < ActiveJob::TestCase
 
     Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lf_account.id)
     assert_equal 4000, ledger.reload.amount_minor
+  end
+
+  test "reloads the user's connection pages once the import finishes" do
+    lf_account, _lf_bank_account = create_linked_lunchflow_account
+    stream = stream_name_from([ lf_account.connection.user, :connections ])
+
+    perform_enqueued_jobs(only: Turbo::Streams::BroadcastStreamJob) do
+      assert_broadcasts(stream, 1) do
+        Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lf_account.id)
+      end
+    end
   end
 
   private

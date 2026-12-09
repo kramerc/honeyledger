@@ -16,6 +16,18 @@ class IntegrationsTest < ApplicationSystemTestCase
     assert_button "Disconnect", count: 2
   end
 
+  test "a wallet's Refresh turns into a disabled Refresh queued until the job runs" do
+    visit integrations_path
+
+    find("button[aria-label='Refresh: Cold storage']").click
+
+    assert_text "Wallet refresh enqueued."
+    assert_selector "button[disabled][aria-label='Refresh queued: Cold storage']", text: "Refresh queued"
+    assert_no_selector "button[aria-label='Refresh: Cold storage']"
+    # Only the wallet asked for a refresh; the aggregators keep a live button.
+    assert_button "Refresh", exact_text: true, disabled: false, count: 2
+  end
+
   test "renders each table in the shared data-table style with its header row in thead" do
     visit integrations_path
 

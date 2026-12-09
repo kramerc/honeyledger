@@ -1,6 +1,12 @@
 class Blockchain::ImportTransactionsJob < ApplicationJob
   queue_as :default
 
+  # Runs after the refresh that enqueued it has already reloaded the user's
+  # pages, so reload them again for the balances and rows booked here.
+  after_perform do |job|
+    Blockchain::Account.find_by(id: job.arguments.first[:blockchain_account_id])&.connection&.broadcast_connections_refresh
+  end
+
   FEE_ACCOUNT_NAME = "Network fees".freeze
 
   class CounterpartUnavailable < StandardError; end

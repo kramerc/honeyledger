@@ -67,6 +67,7 @@ class Lunchflow::ConnectionsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to integrations_url
     assert_equal "Lunch Flow refresh enqueued.", flash[:notice]
+    assert_not_nil @user.lunchflow_connection.reload.refresh_requested_at
   end
 
   test "refresh returns to the dashboard when started from there" do

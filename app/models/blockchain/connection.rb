@@ -10,6 +10,8 @@ class Blockchain::Connection < ApplicationRecord
 
   DEFAULT_NAMES = { "bitcoin" => "Bitcoin wallet", "ethereum" => "Ethereum wallet" }.freeze
 
+  include RefreshTrackable
+
   belongs_to :user
   has_many :accounts, dependent: :destroy
   has_many :addresses, dependent: :delete_all
@@ -65,6 +67,7 @@ class Blockchain::Connection < ApplicationRecord
   end
 
   def refresh
+    mark_refresh_requested
     Blockchain::RefreshJob.perform_later(id)
   end
 
