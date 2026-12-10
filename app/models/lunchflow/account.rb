@@ -5,6 +5,7 @@ class Lunchflow::Account < ApplicationRecord
   minorable :balance, with: :ledger_currency
 
   has_many :transactions, dependent: :destroy
+  has_many :holdings, dependent: :destroy
 
   validates :remote_id, uniqueness: { scope: :connection_id }
 

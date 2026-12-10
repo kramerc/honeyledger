@@ -26,6 +26,19 @@ class LunchflowClient
     response["balance"]
   end
 
+  # Returns { holdings:, total_value:, currency: }. The body is parsed with
+  # BigDecimal so the JSON floats Lunch Flow sends never pass through Float.
+  # A 501 ("Holdings not supported for this account type") means the account
+  # has no holdings, not an error.
+  def holdings(account_id)
+    response = self.class.get("/accounts/#{account_id}/holdings", headers: auth_headers)
+    return { holdings: [], total_value: nil, currency: nil } if response.code == 501
+
+    handle_errors!(response)
+    data = JSON.parse(response.body, decimal_class: BigDecimal)
+    { holdings: data["holdings"] || [], total_value: data["totalValue"], currency: data["currency"] }
+  end
+
   private
 
   def auth_headers

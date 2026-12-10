@@ -119,14 +119,15 @@ SimpleFIN, Lunch Flow, and the `Blockchain::` wallet integration follow the same
 
 ### Lunch Flow Integration
 
-1. **`lib/lunchflow_client.rb`** (`LunchflowClient`) — HTTParty wrapper with `x-api-key` header auth. `accounts` lists accounts; `balance(account_id)` and `transactions(account_id)` fetch per-account data. Raises `UnauthorizedError` on 401/403, `Error` on other failures.
+1. **`lib/lunchflow_client.rb`** (`LunchflowClient`) — HTTParty wrapper with `x-api-key` header auth. `accounts` lists accounts; `balance(account_id)`, `transactions(account_id)`, and `holdings(account_id)` fetch per-account data. Raises `UnauthorizedError` on 401/403, `Error` on other failures. `holdings` parses the body with `JSON.parse(body, decimal_class: BigDecimal)` so Lunch Flow's JSON floats never pass through `Float`, and returns `{ holdings:, total_value:, currency: }`; a 501 ("not supported for this account type") returns the empty shape instead of raising.
 
 2. **`app/models/lunchflow/`** — Three models mirroring SimpleFIN:
    - `Lunchflow::Connection` — Stores API key per user; `refresh` enqueues `Lunchflow::RefreshJob`; `error` column stores API error messages
    - `Lunchflow::Account` — Raw account data with `institution_name`, `provider`, `status` (ACTIVE/ERROR/DISCONNECTED); linked to a ledger `Account` through `account_sources`
    - `Lunchflow::Transaction` — Raw transaction records with `merchant` field; linked to app `Transaction` through `transaction_sources`, like `Simplefin::Transaction`
+   - `Lunchflow::Holding` — Positions from the holdings endpoint (security identifiers, `shares`, `price`, `market_value_minor`, `cost_basis_minor`, untyped `raw`), with the shared `AggregatorHolding` reader concern. Amounts scale with the holding currency's decimal places. The account's `holdings_total_value` stores the reported `totalValue`.
 
-3. **`Lunchflow::RefreshJob`** — Fetches accounts, balances, and transactions per-account. Rescues `LunchflowClient::Error` and stores message on connection.
+3. **`Lunchflow::RefreshJob`** — Fetches accounts, balances, transactions, and holdings per-account. Rescues `LunchflowClient::Error` and stores message on connection. Holdings are fetched for every account (the spec's provider list is incomplete) and, having no stable id, replace the account's whole snapshot in one DB transaction; an empty array or a 501 clears it, and any other holdings error is logged and keeps the previous snapshot without touching the connection's error or the rest of the account's refresh.
 
 ### Blockchain (self-custody wallets)
 

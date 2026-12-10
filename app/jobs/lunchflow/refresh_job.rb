@@ -80,6 +80,28 @@ class Lunchflow::RefreshJob < ApplicationJob
         lf_transaction.save!
       end
 
+      refresh_holdings(client, lf_account)
+
       Lunchflow::ImportTransactionsJob.perform_later(lunchflow_account_id: lf_account.id) if lf_account.linked?
+    end
+
+    # Replaces the account's holdings snapshot. Lunch Flow's holdings carry no
+    # stable id, so the whole set is swapped in one DB transaction. An empty
+    # set (or a 501, which the client returns as empty) clears it. Any other
+    # API error keeps the previous snapshot and lets the rest of the refresh
+    # carry on; holdings never set the connection's error.
+    def refresh_holdings(client, lunchflow_account)
+      holdings_data = client.holdings(lunchflow_account.remote_id)
+      api_holdings = holdings_data[:holdings]
+
+      Lunchflow::Account.transaction do
+        lunchflow_account.holdings.delete_all
+        api_holdings.each do |api_holding|
+          lunchflow_account.holdings.create!(Lunchflow::Holding.attributes_from_api(api_holding, account: lunchflow_account))
+        end
+        lunchflow_account.update!(holdings_total_value: api_holdings.empty? ? nil : holdings_data[:total_value])
+      end
+    rescue LunchflowClient::Error => e
+      Rails.logger.error("Lunchflow holdings refresh failed for account #{lunchflow_account.remote_id}: #{e.message}")
     end
 end
