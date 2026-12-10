@@ -91,7 +91,8 @@ The main data tables (transactions, accounts, passkeys) are CSS grids of `.row` 
 
 ### Links and action clusters
 
-- Two or more inline text links on one line are separated by a literal ` | `.
+- Two or more inline text links in a line of copy are separated by a literal ` | ` ("Login | Sign up", "Back to imports | Account transactions").
+- A page header's actions (the accounts index header, the account summary header) are not copy: they sit in a flex container with a 12px gap and no delimiter, as `0.875rem` normal-weight links with no underline until hover. A text button among them (`.button--text`) takes the same size, weight, and hover.
 - Two or more buttons (or a link mixed with a `button_to`) sit in a flex container with a small gap and no delimiter; in a table cell that is `.table-actions` on a `div` or `form` inside the `td` (never the `td` itself, which would lose its borders). `app/views/integrations/show.html.erb` is the reference.
 - No middots, bullets, or slashes as separators, and no `→` appended to link text.
 
@@ -156,6 +157,17 @@ Rules that came with it:
 - **Status markers** (`.marker`): a parenthetical flag beside a value, such as an aggregator account's "(stale)" or "(missing)" currency, in `--accent-text` with a `title` that explains it.
 - **Inline errors** (`.text-error`): an error message shown as plain text rather than a panel, such as a CSV import's "Error" and "Preview error", the error beside an import's state in the imports list, and a Lunch Flow account's ERROR or DISCONNECTED status, in `--text-error`. Never colour error text with a literal such as `red`.
 - **Healthy status** (`.text-positive`): the counterpart for a status word that means all is well, such as a Lunch Flow account's ACTIVE, in `--color-positive`. The word carries the meaning; the colour only echoes it.
+
+### Account summary header
+
+An account's transactions page (`/accounts/:id/transactions`) opens with `accounts/_summary` (`account_summary.css`). It is not a panel: it sits on the page like any other page header.
+
+- First line: the account name as the page's `<h1>`, the kind beside it in `--bark-light` at `0.875rem`, and at the right end the links Import CSV (real accounts only), Edit account, and Account details, styled like the accounts index header's actions: `0.875rem`, normal weight, no underline until hover, set apart by a gap rather than ` | `. They wrap below the name when space runs out.
+- Second line: the ledger balance at `1rem` weight 600 with tabular numbers, in `--color-positive` or `--color-negative` with its sign, then the currency code in `--bark-light` at `0.8rem`. Virtual accounts show no balance.
+- Third line, only for a linked account, at `0.875rem` in `--bark-medium`: each source's badge, name, and "reports $X" (`title` gives when the source last reported that balance: SimpleFIN's balance date, otherwise when the balance last changed). When the ledger disagrees, a `.marker` "(differs by $X)" follows, whose `title` lists the usual causes. A source that reports in another currency shows its balance in that currency with the code beside it, and no difference, since the amounts don't compare. It is a prompt to check, not an error, so it is not `--text-error`. Sources stack one per line on phones.
+- The header stays current without a reload: `Account#broadcast_summary_update` replaces it over the account's own stream whenever a transaction changes the balance (through the same path as the sidebar balance), the account is renamed, changes currency, or is merged into, a source is linked or unlinked, or a linked source's reported balance changes.
+
+The unfiltered `/transactions` page has no header.
 
 ### Forms
 

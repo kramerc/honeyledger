@@ -623,6 +623,35 @@ class TransactionTest < ActiveSupport::TestCase
     assert streams.all? { |s| s["action"] == "update" }
   end
 
+  test "creating a transaction broadcasts the summary header of both real accounts" do
+    asset = accounts(:asset_account)
+    expense = accounts(:expense_account)
+
+    assert_turbo_stream_broadcasts([ asset, :summary ], count: 1) do
+      assert_turbo_stream_broadcasts([ expense, :summary ], count: 1) do
+        Transaction.create!(
+          user: users(:one), src_account: asset, dest_account: expense, description: "Lunch",
+          amount_minor: 1234, currency: currencies(:usd), transacted_at: Time.current
+        )
+      end
+    end
+  end
+
+  test "collecting_sidebar_broadcasts broadcasts each account's summary header once" do
+    asset = accounts(:asset_account)
+
+    assert_turbo_stream_broadcasts([ asset, :summary ], count: 1) do
+      Transaction.collecting_sidebar_broadcasts do
+        2.times do |index|
+          Transaction.create!(
+            user: users(:one), src_account: asset, dest_account: accounts(:expense_account),
+            description: "Lunch #{index}", amount_minor: 100, currency: currencies(:usd), transacted_at: Time.current
+          )
+        end
+      end
+    end
+  end
+
   test "creating an opening balance transaction broadcasts only the real account" do
     real = accounts(:asset_account)
     virtual = Account.opening_balance_for(user: users(:one), kind: :revenue)

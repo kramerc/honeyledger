@@ -6,6 +6,10 @@ module AggregatorLinkable
     has_many :ledger_accounts, class_name: "Account", through: :account_sources, source: :account
     belongs_to :connection
 
+    # The account summary header shows this balance beside the ledger's, in
+    # its currency and dated by SimpleFIN's balance_date where there is one.
+    after_update_commit :broadcast_ledger_summaries, if: :reported_balance_changed?
+
     AggregatorLinkable.register(self)
   end
 
@@ -25,6 +29,15 @@ module AggregatorLinkable
 
   def unlinked?
     !linked?
+  end
+
+  def reported_balance_changed?
+    saved_change_to_balance? || saved_change_to_currency? ||
+      (has_attribute?(:balance_date) && saved_change_to_balance_date?)
+  end
+
+  def broadcast_ledger_summaries
+    ledger_accounts.each(&:broadcast_summary_update)
   end
 
   # The name an imported ledger account starts with on the new-account form.

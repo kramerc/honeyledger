@@ -1,0 +1,121 @@
+/* The account transactions page's header (accounts/_summary): the account's
+   name and links, then its ledger balance and each linked source's reported
+   balance. */
+.account-summary {
+  margin-bottom: 12px;
+}
+
+.account-summary__balance,
+.account-summary__sources {
+  font-size: 0.875rem;
+  color: var(--bark-medium);
+}
+
+.account-summary__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+}
+
+/* Styled like the accounts index header's actions: 0.875rem, normal
+   weight, no underline until hover, set apart by a gap. */
+.account-summary__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.875rem;
+}
+
+.account-summary__links a {
+  color: var(--honey-dark);
+  text-decoration: none;
+}
+
+.account-summary__links a:hover {
+  color: var(--honey);
+  text-decoration: underline;
+}
+
+.account-summary__title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.account-summary__title h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-summary__kind {
+  font-size: 0.875rem;
+  color: var(--bark-light);
+}
+
+.account-summary__balance {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.account-summary__amount {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.account-summary__amount--positive {
+  color: var(--color-positive);
+}
+
+.account-summary__amount--negative {
+  color: var(--color-negative);
+}
+
+.account-summary__currency {
+  color: var(--bark-light);
+  font-size: 0.8rem;
+}
+
+.account-summary__sources {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.account-summary__source {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.account-summary__source-name {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-summary__reported {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .account-summary__sources {
+    flex-direction: column;
+  }
+}

@@ -128,6 +128,38 @@ class Simplefin::AccountTest < ActiveSupport::TestCase
     end
   end
 
+  test "a balance change broadcasts the linked ledger account's summary header" do
+    simplefin_account = simplefin_accounts(:linked_one)
+
+    assert_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ], count: 1) do
+      simplefin_account.update!(balance: "1250.00")
+    end
+  end
+
+  test "a new balance date alone broadcasts the linked ledger account's summary header" do
+    simplefin_account = simplefin_accounts(:linked_one)
+
+    assert_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ], count: 1) do
+      simplefin_account.update!(balance_date: simplefin_account.balance_date + 1.day)
+    end
+  end
+
+  test "a currency change alone broadcasts the linked ledger account's summary header" do
+    simplefin_account = simplefin_accounts(:linked_one)
+
+    assert_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ], count: 1) do
+      simplefin_account.update!(currency: "EUR")
+    end
+  end
+
+  test "saving an unchanged balance does not broadcast the summary header" do
+    simplefin_account = simplefin_accounts(:linked_one)
+
+    assert_no_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ]) do
+      simplefin_account.update!(name: "Renamed Checking")
+    end
+  end
+
   private
 
     # Built here rather than added to the fixtures: test/system/integrations_test.rb

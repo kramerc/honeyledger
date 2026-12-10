@@ -44,6 +44,25 @@ class Account < ApplicationRecord
   scope :linkable, -> { where(kind: %i[ asset liability ]) }
   scope :unlinked, -> { where.missing(:account_sources) }
 
+  # A linked aggregator account's own balance beside the ledger's, for the
+  # account summary header. balance_minor and difference_minor (ledger minus
+  # reported) are in this account's minor units, and nil when the source
+  # reports in another currency, since the two amounts would not compare.
+  ReportedBalance = Data.define(:sourceable, :balance_minor, :as_of, :difference_minor) do
+    def comparable?
+      !balance_minor.nil?
+    end
+  end
+
+  # Broadcasts the sidebar link and the summary header of each real account in
+  # ids, after something changed their balances.
+  def self.broadcast_balances(ids)
+    real.where(id: ids).includes(:currency).find_each do |account|
+      account.broadcast_sidebar_update
+      account.broadcast_summary_update
+    end
+  end
+
   def self.find_or_create_for_import(user:, description:, kind:, currency:, skip_rules: false)
     unless skip_rules
       rule = user.import_rules.for_description(description).first
@@ -169,6 +188,44 @@ class Account < ApplicationRecord
     )
   end
 
+  # Each linked source's reported balance. Ledger balances are deposits minus
+  # withdrawals and the aggregators sign theirs the same way (an owed card
+  # balance is negative on both), so they compare as-is, but only when the
+  # source reports in this account's currency: a SimpleFIN or Lunch Flow account
+  # may report another one. Sources that report no balance are left out.
+  #
+  # as_of is when the source last reported that balance: SimpleFIN's own
+  # balance date, otherwise when the balance last changed. Never the
+  # connection's refreshed_at, which also advances on a failed refresh.
+  def reported_balances
+    return [] if virtual? || currency.nil?
+
+    account_sources.includes(:sourceable).filter_map do |account_source|
+      sourceable = account_source.sourceable
+      next if sourceable.nil? || sourceable.balance.blank?
+
+      as_of = sourceable.respond_to?(:balance_date) ? sourceable.balance_date : sourceable.balance_changed_at
+      if sourceable.currency.to_s.casecmp?(currency.code)
+        reported_minor = Minorable::Helpers.minor_from(sourceable.balance, currency.decimal_places)
+        ReportedBalance.new(sourceable: sourceable, balance_minor: reported_minor, as_of: as_of,
+                            difference_minor: balance_minor.to_i - reported_minor)
+      else
+        ReportedBalance.new(sourceable: sourceable, balance_minor: nil, as_of: as_of, difference_minor: nil)
+      end
+    end
+  end
+
+  def broadcast_summary_update
+    return if virtual?
+
+    broadcast_replace_to(
+      self, :summary,
+      target: [ self, :summary ],
+      partial: "accounts/summary",
+      locals: { account: self }
+    )
+  end
+
   def broadcast_sidebar_insert
     broadcast_append_to(
       user, :sidebar,
@@ -191,6 +248,7 @@ class Account < ApplicationRecord
       elsif saved_change_to_name?
         broadcast_sidebar_update
       end
+      broadcast_summary_update if saved_change_to_name? || saved_change_to_kind? || saved_change_to_currency_id?
     end
 
     def name_not_reserved

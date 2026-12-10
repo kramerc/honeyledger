@@ -35,13 +35,14 @@ class Transaction < ApplicationRecord
 
   # Yields while collecting affected real-account IDs from every transaction
   # committed during the block (including cascading auto-merge / exclude
-  # mutations), then broadcasts each account's sidebar balance once at block
-  # end. Use this to aggregate broadcasts from bulk import jobs.
+  # mutations), then broadcasts each account's balance (sidebar link and summary
+  # header) once at block end. Use this to aggregate broadcasts from bulk import
+  # jobs.
   def self.collecting_sidebar_broadcasts
     previous = sidebar_broadcast_collector
     self.sidebar_broadcast_collector = Set.new
     yield
-    Account.in_sidebar.where(id: sidebar_broadcast_collector).includes(:currency).find_each(&:broadcast_sidebar_update)
+    Account.broadcast_balances(sidebar_broadcast_collector)
   ensure
     self.sidebar_broadcast_collector = previous
   end
@@ -232,7 +233,7 @@ class Transaction < ApplicationRecord
         return
       end
 
-      Account.in_sidebar.where(id: ids).includes(:currency).find_each(&:broadcast_sidebar_update)
+      Account.broadcast_balances(ids)
     end
 
     def reverse_account_balances

@@ -20,26 +20,30 @@
 .accounts-header__actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* The header's links and its "Clean up" text button read as one set of
+   links: 0.875rem, normal weight, no underline until hover. */
+.accounts-header__actions a,
+.accounts-header__actions .accounts-header__cleanup {
+  font-size: 0.875rem;
+  font-weight: normal;
+  text-decoration: none;
 }
 
 .accounts-header__actions a {
   color: var(--honey-dark);
-  text-decoration: none;
-  font-size: 0.875rem;
-  font-weight: 600;
+}
+
+.accounts-header__actions a:hover,
+.accounts-header__actions .accounts-header__cleanup:hover:not(:disabled) {
+  text-decoration: underline;
 }
 
 .accounts-header__actions a:hover {
   color: var(--honey);
-  text-decoration: underline;
-}
-
-/* Bulk "clean up empty accounts" trigger: a red text button
-   (.button--text.button--danger-text) at the size of the header links beside it. */
-.accounts-header__cleanup {
-  font-size: 0.875rem;
-  font-weight: 600;
 }
 
 /* Per-kind section — hidden until it has at least one data row,
