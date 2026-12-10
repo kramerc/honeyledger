@@ -103,6 +103,9 @@ class Lunchflow::RefreshJob < ApplicationJob
       end
 
       Lunchflow::Account.transaction do
+        # Serializes overlapping refreshes of one account, which would
+        # otherwise both delete the old set and both insert their own.
+        lunchflow_account.lock!
         lunchflow_account.holdings.delete_all
         holding_attributes.each { |attributes| lunchflow_account.holdings.create!(attributes) }
         lunchflow_account.update!(holdings_total_value: api_holdings.empty? ? nil : holdings_data[:total_value])

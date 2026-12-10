@@ -37,6 +37,8 @@ class LunchflowClient
     handle_errors!(response)
     data = JSON.parse(response.body, decimal_class: BigDecimal)
     { holdings: data["holdings"] || [], total_value: data["totalValue"], currency: data["currency"] }
+  rescue JSON::ParserError => e
+    raise Error, "Invalid holdings response: #{e.message}"
   end
 
   private

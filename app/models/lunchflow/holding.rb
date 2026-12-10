@@ -8,13 +8,14 @@ class Lunchflow::Holding < ApplicationRecord
 
   # Builds attributes from one entry of LunchflowClient#holdings. Amounts are
   # BigDecimals from the client; value and costBasis scale to minor units with
-  # the holding currency's decimal places, falling back to the account's.
-  # Returns nil when neither currency is known, since guessing the scale
-  # could store amounts off by orders of magnitude.
+  # the holding currency's decimal places. Only a holding with no currency
+  # code falls back to the account's. Returns nil when the currency can't be
+  # resolved, since guessing the scale could store amounts off by orders of
+  # magnitude. The stored code is the currency the amounts were scaled with.
   def self.attributes_from_api(api_holding, account:)
     security = api_holding["security"] || {}
-    currency_code = api_holding["currency"].presence || security["currency"].to_s
-    currency = Currency.find_by(code: currency_code) || account.ledger_currency
+    currency_code = api_holding["currency"].presence || security["currency"].presence
+    currency = currency_code ? Currency.find_by(code: currency_code) : account.ledger_currency
     return if currency.nil?
 
     decimal_places = currency.decimal_places
@@ -22,7 +23,7 @@ class Lunchflow::Holding < ApplicationRecord
     {
       symbol: security["tickerSymbol"],
       name: security["name"].to_s,
-      currency: currency_code,
+      currency: currency.code,
       cusip: security["cusp"],
       figi: security["figi"],
       isin: security["isin"],

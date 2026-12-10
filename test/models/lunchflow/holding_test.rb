@@ -46,17 +46,28 @@ class Lunchflow::HoldingTest < ActiveSupport::TestCase
     assert_equal({ "id" => "provider-1" }, attributes[:raw])
   end
 
-  test "attributes_from_api falls back to the security currency, then the account's currency" do
+  test "attributes_from_api falls back to the security currency" do
     api_record = api_holding(currency: "", value: "1.23456789")
     api_record["security"]["currency"] = "BTC"
-    assert_equal 123456789, Lunchflow::Holding.attributes_from_api(api_record, account: @lunchflow_account)[:market_value_minor]
+    attributes = Lunchflow::Holding.attributes_from_api(api_record, account: @lunchflow_account)
 
-    unknown_currency = api_holding(currency: "XYZ", value: "10.5")
-    assert_equal 11, Lunchflow::Holding.attributes_from_api(unknown_currency, account: Lunchflow::Account.new(currency: "JPY"))[:market_value_minor]
+    assert_equal 123456789, attributes[:market_value_minor]
+    assert_equal "BTC", attributes[:currency]
   end
 
-  test "attributes_from_api returns nil when no currency is known" do
-    assert_nil Lunchflow::Holding.attributes_from_api(api_holding(currency: "XYZ", value: "10.5"), account: Lunchflow::Account.new(currency: "XYZ"))
+  test "attributes_from_api uses the account's currency only when the holding has no code" do
+    attributes = Lunchflow::Holding.attributes_from_api(api_holding(currency: "", value: "10.5"), account: Lunchflow::Account.new(currency: "JPY"))
+
+    assert_equal 11, attributes[:market_value_minor]
+    assert_equal "JPY", attributes[:currency]
+  end
+
+  test "attributes_from_api returns nil for a currency code it can't resolve" do
+    assert_nil Lunchflow::Holding.attributes_from_api(api_holding(currency: "XYZ", value: "10.5"), account: Lunchflow::Account.new(currency: "JPY"))
+  end
+
+  test "attributes_from_api returns nil when the holding has no code and the account's currency is unknown" do
+    assert_nil Lunchflow::Holding.attributes_from_api(api_holding(currency: "", value: "10.5"), account: Lunchflow::Account.new(currency: "XYZ"))
   end
 
   private

@@ -126,6 +126,16 @@ class LunchflowClientTest < ActiveSupport::TestCase
     end
   end
 
+  test "holdings raises Error on a malformed successful response" do
+    client = LunchflowClient.new(api_key: "test_key")
+    response = holdings_response(200, '{"holdings": [')
+
+    LunchflowClient.stub :get, response do
+      error = assert_raises(LunchflowClient::Error) { client.holdings(42) }
+      assert_match "Invalid holdings response", error.message
+    end
+  end
+
   test "raises UnauthorizedError on 401" do
     client = LunchflowClient.new(api_key: "bad_key")
 
@@ -167,7 +177,11 @@ class LunchflowClientTest < ActiveSupport::TestCase
     # A stand-in for an HTTParty response: the raw body text, the status code,
     # and [] over the default (Float) parse, which handle_errors! reads.
     def holdings_response(code, body)
-      response = JSON.parse(body)
+      response = begin
+        JSON.parse(body)
+      rescue JSON::ParserError
+        {}
+      end
       response.define_singleton_method(:code) { code }
       response.define_singleton_method(:body) { body }
       response
