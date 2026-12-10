@@ -46,6 +46,19 @@ class AccountSummaryTest < ApplicationSystemTestCase
     end
   end
 
+  test "a source reporting in another currency shows its own currency and no difference" do
+    account = accounts(:linked_asset)
+    account.update!(balance_minor: 100_000)
+    simplefin_accounts(:linked_one).update!(currency: "EUR", balance: "900.00")
+
+    visit account_transactions_path(account)
+
+    within("#" + dom_id(account, :summary)) do
+      assert_text "reports €900.00 EUR"
+      assert_no_text "differs by"
+    end
+  end
+
   test "the unfiltered transactions page has no account summary" do
     visit transactions_path
 

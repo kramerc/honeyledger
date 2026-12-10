@@ -710,7 +710,28 @@ class AccountTest < ActiveSupport::TestCase
 
     assert_equal 250_000, reported.balance_minor
     assert_equal(-10_000, reported.difference_minor)
-    assert_equal lunchflow_connections(:one).refreshed_at, reported.as_of
+    assert reported.comparable?
+  end
+
+  test "reported_balances dates a Lunch Flow balance by when it last changed, not the connection's refresh" do
+    account = accounts(:lunchflow_linked_asset)
+    changed_at = Time.zone.parse("2026-04-20 09:30:00")
+    lunchflow_accounts(:linked_one).update_column(:balance_changed_at, changed_at)
+    lunchflow_connections(:one).update_column(:refreshed_at, Time.zone.parse("2026-05-01 00:00:00"))
+
+    assert_equal changed_at, account.reported_balances.sole.as_of
+  end
+
+  test "reported_balances does not compare a source that reports in another currency" do
+    account = accounts(:linked_asset)
+    account.update_column(:balance_minor, 100_000)
+    simplefin_accounts(:linked_one).update_column(:currency, "EUR")
+
+    reported = account.reported_balances.sole
+
+    assert_not reported.comparable?
+    assert_nil reported.balance_minor
+    assert_nil reported.difference_minor
   end
 
   test "reported_balances compares an owed liability balance without flipping its sign" do
@@ -768,11 +789,19 @@ class AccountTest < ActiveSupport::TestCase
     end
   end
 
-  test "a change other than name or kind does not broadcast the summary header" do
+  test "changing an account's currency broadcasts its summary header" do
+    account = accounts(:asset_account)
+
+    assert_turbo_stream_broadcasts([ account, :summary ], count: 1) do
+      account.update!(currency: currencies(:eur))
+    end
+  end
+
+  test "a change other than name, kind, or currency does not broadcast the summary header" do
     account = accounts(:asset_account)
 
     assert_no_turbo_stream_broadcasts([ account, :summary ]) do
-      account.update!(currency: currencies(:eur))
+      account.update!(balance_minor: 500)
     end
   end
 

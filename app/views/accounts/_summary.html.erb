@@ -33,9 +33,13 @@
             <span class="source-badge <%= source_badge_modifier(sourceable) %>"><%= source_badge_label(sourceable) %></span>
             <span class="account-summary__source-name" title="<%= sourceable.name %>"><%= sourceable.name %></span>
             <span title="<%= "As of #{reported.as_of.strftime("%Y-%m-%d %H:%M")}" if reported.as_of %>">
-              reports <span class="account-summary__reported"><%= amount_to_currency(reported.balance_minor, account.currency) %></span>
+              <% if reported.comparable? %>
+                reports <span class="account-summary__reported"><%= amount_to_currency(reported.balance_minor, account.currency) %></span>
+              <% else %>
+                reports <span class="account-summary__reported"><%= aggregator_balance(sourceable) %></span> <%= aggregator_currency(sourceable) %>
+              <% end %>
             </span>
-            <% unless reported.difference_minor.zero? %>
+            <% if reported.comparable? && !reported.difference_minor.zero? %>
               <span class="marker" title="The ledger balance differs from what this source reports. Pending or not-yet-imported transactions, excluded rows, or history before the opening balance can each cause this.">
                 (differs by <%= amount_to_currency(reported.difference_minor.abs, account.currency) %>)
               </span>
