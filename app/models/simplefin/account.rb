@@ -5,6 +5,7 @@ class Simplefin::Account < ApplicationRecord
   minorable :balance, with: :ledger_currency
 
   has_many :transactions, dependent: :destroy
+  has_many :holdings, dependent: :destroy
 
   # Institution name, surfaced from the SimpleFIN `org` JSON so callers can treat
   # SimpleFIN and Lunch Flow accounts uniformly (Lunch Flow has this as a column).

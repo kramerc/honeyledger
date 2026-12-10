@@ -113,8 +113,9 @@ SimpleFIN, Lunch Flow, and the `Blockchain::` wallet integration follow the same
    - `Simplefin::Connection` — Stores access URL (basic-auth credentials in URL) per user; `refresh` enqueues `Simplefin::RefreshJob`
    - `Simplefin::Account` — Raw account data; linked to a ledger `Account` through `account_sources`; `suggested_opening_balance` computes a starting balance from historical transactions
    - `Simplefin::Transaction` — Raw transaction records; `has_many :transaction_sources, as: :sourceable` and `has_many :ledger_transactions, through: :transaction_sources`
+   - `Simplefin::Holding` — One brokerage position from the account's `holdings` array (`Simplefin::Account has_many :holdings`), with fractional `shares` and `market_value_minor` / `cost_basis_minor` scaled by the holding's currency (the account's when blank). Reader interface shared with other aggregators' holdings through the `AggregatorHolding` concern; display only, no ledger effect yet.
 
-3. **`Simplefin::RefreshJob`** — Upserts `Simplefin::Account` and `Simplefin::Transaction` records from the API
+3. **`Simplefin::RefreshJob`** — Upserts `Simplefin::Account` and `Simplefin::Transaction` records from the API. Holdings refresh as a per-account snapshot: upsert by remote id, then delete the rows the response no longer lists. An empty `holdings` array clears them, a missing key leaves them alone, and the job must never feed this from a `balances-only` request, which returns an empty array even when positions exist.
 
 ### Lunch Flow Integration
 
