@@ -4,20 +4,20 @@
 class Lunchflow::Holding < ApplicationRecord
   include AggregatorHolding
 
-  # Matches the currencies.decimal_places column default, for a holding whose
-  # currency and account currency are both unknown to the ledger.
-  DEFAULT_DECIMAL_PLACES = 2
-
   belongs_to :account
 
   # Builds attributes from one entry of LunchflowClient#holdings. Amounts are
   # BigDecimals from the client; value and costBasis scale to minor units with
   # the holding currency's decimal places, falling back to the account's.
+  # Returns nil when neither currency is known, since guessing the scale
+  # could store amounts off by orders of magnitude.
   def self.attributes_from_api(api_holding, account:)
     security = api_holding["security"] || {}
     currency_code = api_holding["currency"].presence || security["currency"].to_s
     currency = Currency.find_by(code: currency_code) || account.ledger_currency
-    decimal_places = currency&.decimal_places || DEFAULT_DECIMAL_PLACES
+    return if currency.nil?
+
+    decimal_places = currency.decimal_places
 
     {
       symbol: security["tickerSymbol"],

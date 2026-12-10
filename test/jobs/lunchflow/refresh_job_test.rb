@@ -510,6 +510,24 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     assert_nil @lunchflow_connection.reload.error
   end
 
+  test "a holding in an unknown currency keeps the previous snapshot" do
+    account = lunchflow_accounts(:linked_one)
+    seed_holding(account)
+    holdings = { holdings: [ api_holding(symbol: "SFA", quantity: "1", value: "10", currency: "XYZ") ], total_value: BigDecimal("10"), currency: "XYZ" }
+
+    # attributes_from_api returns nil when neither currency is known (covered in the model test).
+    Lunchflow::Holding.stub :attributes_from_api, nil do
+      LunchflowClient.stub :new, stub_lunchflow_client(balance: 2600.0, holdings: holdings) do
+        Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+      end
+    end
+
+    account.reload
+    assert_equal [ "OLD" ], account.holdings.pluck(:symbol)
+    assert_equal BigDecimal("10"), account.holdings_total_value
+    assert_equal "2600.0", account.balance
+  end
+
   test "a holdings error keeps the snapshot while balance and transactions still refresh" do
     account = lunchflow_accounts(:linked_one)
     seed_holding(account)

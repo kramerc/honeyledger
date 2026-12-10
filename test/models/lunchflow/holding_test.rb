@@ -55,10 +55,8 @@ class Lunchflow::HoldingTest < ActiveSupport::TestCase
     assert_equal 11, Lunchflow::Holding.attributes_from_api(unknown_currency, account: Lunchflow::Account.new(currency: "JPY"))[:market_value_minor]
   end
 
-  test "attributes_from_api uses two decimal places when no currency is known" do
-    attributes = Lunchflow::Holding.attributes_from_api(api_holding(currency: "XYZ", value: "10.5"), account: Lunchflow::Account.new(currency: "XYZ"))
-
-    assert_equal 1050, attributes[:market_value_minor]
+  test "attributes_from_api returns nil when no currency is known" do
+    assert_nil Lunchflow::Holding.attributes_from_api(api_holding(currency: "XYZ", value: "10.5"), account: Lunchflow::Account.new(currency: "XYZ"))
   end
 
   private

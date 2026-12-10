@@ -89,16 +89,22 @@ class Lunchflow::RefreshJob < ApplicationJob
     # stable id, so the whole set is swapped in one DB transaction. An empty
     # set (or a 501, which the client returns as empty) clears it. Any other
     # API error keeps the previous snapshot and lets the rest of the refresh
-    # carry on; holdings never set the connection's error.
+    # carry on; holdings never set the connection's error. A holding in a
+    # currency the ledger doesn't know also keeps the previous snapshot: with
+    # no stable id there is no way to keep just that one row.
     def refresh_holdings(client, lunchflow_account)
       holdings_data = client.holdings(lunchflow_account.remote_id)
       api_holdings = holdings_data[:holdings]
+      holding_attributes = api_holdings.map { |api_holding| Lunchflow::Holding.attributes_from_api(api_holding, account: lunchflow_account) }
+
+      if holding_attributes.any?(&:nil?)
+        Rails.logger.warn("Lunchflow holdings refresh skipped for account #{lunchflow_account.remote_id}: a holding's currency is unknown")
+        return
+      end
 
       Lunchflow::Account.transaction do
         lunchflow_account.holdings.delete_all
-        api_holdings.each do |api_holding|
-          lunchflow_account.holdings.create!(Lunchflow::Holding.attributes_from_api(api_holding, account: lunchflow_account))
-        end
+        holding_attributes.each { |attributes| lunchflow_account.holdings.create!(attributes) }
         lunchflow_account.update!(holdings_total_value: api_holdings.empty? ? nil : holdings_data[:total_value])
       end
     rescue LunchflowClient::Error => e
