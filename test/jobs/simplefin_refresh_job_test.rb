@@ -498,6 +498,140 @@ class Simplefin::RefreshJobTest < ActiveJob::TestCase
     assert_equal 5500, simplefin_transaction.ledger_transactions.first!.amount_minor
   end
 
+  test "creates holdings from account data" do
+    simplefin_account = simplefin_accounts(:unlinked_one)
+    holdings = [
+      { "id" => "holding_new", "created" => Time.utc(2026, 1, 2).to_i, "symbol" => "TEST", "description" => "Sample Fund",
+        "currency" => "", "shares" => "12.3456", "market_value" => "1234.56", "cost_basis" => "1000.00",
+        "purchase_price" => "81.0001", "custom" => "value" },
+      { "id" => "holding_no_basis", "symbol" => "", "description" => "Sample Bond", "currency" => "USD",
+        "shares" => "1", "market_value" => "99.99", "cost_basis" => "" }
+    ]
+
+    SimplefinClient.stub :new, stub_holdings_client(remote_id: simplefin_account.remote_id, holdings: holdings) do
+      assert_difference "simplefin_account.holdings.count", 2 do
+        Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+      end
+    end
+
+    holding = simplefin_account.holdings.find_by!(remote_id: "holding_new")
+    assert_equal "TEST", holding.symbol
+    assert_equal "Sample Fund", holding.name
+    assert_equal "USD", holding.currency # blank upstream: stores the account currency it was scaled with
+    assert_equal BigDecimal("12.3456"), holding.shares
+    assert_equal BigDecimal("81.0001"), holding.purchase_price
+    assert_equal 123_456, holding.market_value_minor
+    assert_equal 100_000, holding.cost_basis_minor
+    assert_equal 23_456, holding.unrealized_gain_minor
+    assert_equal Time.utc(2026, 1, 2), holding.remote_created_at
+    assert_equal({ "custom" => "value" }, holding.extra)
+    assert_equal @simplefin_connection.reload.refreshed_at, holding.last_seen_at
+
+    holding_without_basis = simplefin_account.holdings.find_by!(remote_id: "holding_no_basis")
+    assert_nil holding_without_basis.cost_basis_minor
+    assert_nil holding_without_basis.purchase_price
+    assert_nil holding_without_basis.remote_created_at
+  end
+
+  test "updates an existing holding in place" do
+    holding = simplefin_holdings(:sample_fund)
+    holdings = [
+      { "id" => holding.remote_id, "symbol" => "TEST", "description" => "Sample Fund", "currency" => "USD",
+        "shares" => "11", "market_value" => "1200.00", "cost_basis" => "1050.00", "purchase_price" => "95.45" }
+    ]
+
+    SimplefinClient.stub :new, stub_holdings_client(remote_id: holding.account.remote_id, holdings: holdings) do
+      assert_no_difference "Simplefin::Holding.count" do
+        Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+      end
+    end
+
+    holding.reload
+    assert_equal BigDecimal("11"), holding.shares
+    assert_equal 120_000, holding.market_value_minor
+    assert_equal 105_000, holding.cost_basis_minor
+  end
+
+  test "removes holdings missing from the next refresh" do
+    holding = simplefin_holdings(:sample_fund)
+    holdings = [
+      { "id" => "holding_other", "symbol" => "TEST2", "description" => "Another Sample Fund", "currency" => "USD",
+        "shares" => "2", "market_value" => "20.00", "cost_basis" => "18.00" }
+    ]
+
+    SimplefinClient.stub :new, stub_holdings_client(remote_id: holding.account.remote_id, holdings: holdings) do
+      Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+    end
+
+    assert_not Simplefin::Holding.exists?(holding.id)
+    assert_equal [ "holding_other" ], holding.account.holdings.pluck(:remote_id)
+  end
+
+  test "an empty holdings array clears the account's holdings" do
+    holding = simplefin_holdings(:sample_fund)
+
+    SimplefinClient.stub :new, stub_holdings_client(remote_id: holding.account.remote_id, holdings: []) do
+      Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+    end
+
+    assert_empty holding.account.holdings.reload
+  end
+
+  test "an account without holdings stays empty" do
+    simplefin_account = simplefin_accounts(:unlinked_one)
+
+    SimplefinClient.stub :new, stub_holdings_client(remote_id: simplefin_account.remote_id, holdings: []) do
+      Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+    end
+
+    assert_empty simplefin_account.holdings
+  end
+
+  test "keeps holdings when the response omits the holdings key" do
+    holding = simplefin_holdings(:sample_fund)
+
+    SimplefinClient.stub :new, stub_simplefin_client(amount: "-50.00") do
+      Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+    end
+
+    assert Simplefin::Holding.exists?(holding.id)
+  end
+
+  test "skips a holding whose currency cannot be resolved but keeps it in the snapshot" do
+    simplefin_account = simplefin_accounts(:unlinked_one)
+    existing_holding = simplefin_account.holdings.create!(remote_id: "holding_kept", market_value_minor: 500)
+    holdings = [
+      { "id" => "holding_kept", "currency" => "", "shares" => "11", "market_value" => "1200.00" },
+      { "id" => "holding_unpriced", "currency" => "", "shares" => "1", "market_value" => "1.00" }
+    ]
+
+    client = stub_holdings_client(remote_id: simplefin_account.remote_id, holdings: holdings, currency: "ZZZ")
+    SimplefinClient.stub :new, client do
+      Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+    end
+
+    assert_equal 500, existing_holding.reload.market_value_minor
+    assert_equal [ "holding_kept" ], simplefin_account.holdings.pluck(:remote_id)
+  end
+
+  test "skips a holding with an explicit unknown currency even when the account's is known" do
+    simplefin_account = simplefin_accounts(:unlinked_one)
+    holdings = [
+      { "id" => "holding_priced", "currency" => "", "shares" => "1", "market_value" => "10.00" },
+      { "id" => "holding_unknown", "currency" => "ZZZ", "shares" => "1", "market_value" => "1.000" }
+    ]
+
+    client = stub_holdings_client(remote_id: simplefin_account.remote_id, holdings: holdings, currency: "USD")
+    SimplefinClient.stub :new, client do
+      Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+    end
+
+    holding = simplefin_account.holdings.sole
+    assert_equal "holding_priced", holding.remote_id
+    assert_equal "USD", holding.currency
+    assert_equal 1000, holding.market_value_minor
+  end
+
   private
 
     # A client serving the linked_one fixture account with its fixture transaction.
@@ -515,6 +649,24 @@ class Simplefin::RefreshJobTest < ActiveJob::TestCase
               { "id" => "fixture_txn_1", "posted" => posted, "amount" => amount, "description" => "Test Transaction",
                 "transacted-at" => posted, "pending" => false }
             ]
+          }
+        ]
+      }
+      client = Object.new
+      client.define_singleton_method(:accounts) { |start_date:| payload }
+      client
+    end
+
+    # A client serving one account, identified by remote id, with the given holdings.
+    def stub_holdings_client(remote_id:, holdings:, currency: "USD")
+      payload = {
+        "errlist" => [],
+        "connections" => [ { "conn_id" => "conn_1", "name" => "Test Bank" } ],
+        "accounts" => [
+          {
+            "id" => remote_id, "conn_id" => "conn_1", "name" => "Test Brokerage",
+            "currency" => currency, "balance" => "1000.00", "available-balance" => "100.00",
+            "balance-date" => Time.current.to_i, "extra" => {}, "transactions" => [], "holdings" => holdings
           }
         ]
       }

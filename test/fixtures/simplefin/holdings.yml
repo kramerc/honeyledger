@@ -1,0 +1,14 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+sample_fund:
+  account: linked_one
+  remote_id: holding_1
+  symbol: TEST
+  name: Sample Fund
+  currency: USD
+  shares: 10.5
+  purchase_price: 95.123456
+  market_value_minor: 105000
+  cost_basis_minor: 99880
+  remote_created_at: 2026-01-13 05:53:24
+  last_seen_at: 2026-04-25 00:00:00

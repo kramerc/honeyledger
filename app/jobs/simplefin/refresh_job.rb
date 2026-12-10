@@ -1,6 +1,9 @@
 class Simplefin::RefreshJob < ApplicationJob
   queue_as :default
 
+  # Holding fields stored in their own columns; anything else lands in `extra`.
+  HOLDING_ATTRIBUTE_KEYS = %w[id symbol description currency shares purchase_price market_value cost_basis created].freeze
+
   def perform(simplefin_connection_id = nil)
     connections = if simplefin_connection_id
       Simplefin::Connection.where(id: simplefin_connection_id)
@@ -63,6 +66,48 @@ class Simplefin::RefreshJob < ApplicationJob
         sf_transaction.save!
       end
 
+      refresh_holdings(sf_account, sf_account_data["holdings"], refreshed_at) if sf_account_data.key?("holdings")
+
       Simplefin::ImportTransactionsJob.perform_later(simplefin_account_id: sf_account.id) if sf_account.linked?
+    end
+
+    # Replaces the account's holdings with the response's, as a snapshot: each
+    # holding is upserted by remote id, and any the response no longer lists is
+    # deleted. Only a full accounts request may reach here; a balances-only
+    # response sends an empty array even when positions exist.
+    def refresh_holdings(sf_account, holdings_data, refreshed_at)
+      holdings_data = Array(holdings_data)
+
+      Simplefin::Account.transaction do
+        # Serializes overlapping refreshes of one account, whose prunes would
+        # otherwise delete each other's freshly saved holdings.
+        sf_account.lock!
+
+        holdings_data.each do |holding_data|
+          holding = sf_account.holdings.find_or_initialize_by(remote_id: holding_data["id"].to_s)
+          holding.symbol = holding_data["symbol"].to_s
+          holding.name = holding_data["description"].to_s
+          holding.currency = holding_data["currency"].to_s
+          holding.shares = holding_data["shares"].presence || 0
+          holding.purchase_price = holding_data["purchase_price"].presence
+          holding.remote_created_at = holding_data["created"]&.positive? ? Time.at(holding_data["created"]) : nil
+          holding.extra = holding_data.except(*HOLDING_ATTRIBUTE_KEYS)
+          holding.last_seen_at = refreshed_at
+
+          currency = holding.ledger_currency
+          if currency.nil?
+            Rails.logger.warn("SimpleFIN holding #{holding.remote_id} skipped: no known currency for #{holding.currency.presence || sf_account.currency}")
+            next
+          end
+
+          # Record the currency the amounts are scaled with.
+          holding.currency = currency.code
+          holding.market_value = holding_data["market_value"].presence || 0
+          holding.cost_basis = holding_data["cost_basis"].presence
+          holding.save!
+        end
+
+        sf_account.holdings.where.not(remote_id: holdings_data.map { |holding_data| holding_data["id"].to_s }).delete_all
+      end
     end
 end
