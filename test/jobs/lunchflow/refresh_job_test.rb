@@ -26,6 +26,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
       { "amount" => 1234.56, "currency" => "USD" }
     end
 
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
+
     def mock_client.transactions(account_id, include_pending: false)
       [
         {
@@ -74,6 +76,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
       { "amount" => 100.0 }
     end
 
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
+
     def mock_client.transactions(account_id, include_pending: false)
       [ { "id" => nil, "amount" => -10.0, "currency" => "USD", "date" => "2026-01-20", "description" => "Pending", "isPending" => true } ]
     end
@@ -98,6 +102,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     def mock_client.balance(account_id)
       { "amount" => 9999.99 }
     end
+
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
 
     def mock_client.transactions(account_id, include_pending: false)
       [ { "id" => "lf_txn_1", "amount" => -100.0, "currency" => "USD", "date" => "2026-01-15", "description" => "Updated", "merchant" => "New Merchant", "isPending" => false } ]
@@ -172,6 +178,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
       { "amount" => 2500.0, "currency" => "USD" }
     end
 
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
+
     def mock_client.transactions(account_id, include_pending: false)
       []
     end
@@ -198,6 +206,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
       { "amount" => 10000.0, "currency" => "USD" }
     end
 
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
+
     def mock_client.transactions(account_id, include_pending: false)
       []
     end
@@ -219,6 +229,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     def mock_client.balance(account_id)
       { "amount" => 1.0, "currency" => "USD" }
     end
+
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
 
     def mock_client.transactions(account_id, include_pending: false)
       []
@@ -267,6 +279,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
       { "amount" => 1.0, "currency" => "USD" }
     end
 
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
+
     def mock_client.transactions(account_id, include_pending: false)
       []
     end
@@ -294,6 +308,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     def mock_client.balance(account_id)
       raise LunchflowClient::Error, "Balance fetch failed"
     end
+
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
 
     def mock_client.transactions(account_id, include_pending: false)
       []
@@ -324,6 +340,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
       { "amount" => 500.0, "currency" => "USD" }
     end
 
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
+
     def mock_client.transactions(account_id, include_pending: false)
       []
     end
@@ -353,6 +371,8 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     end
 
     def mock_client.include_pending_calls = @include_pending_calls ||= []
+
+    def mock_client.holdings(account_id) = { holdings: [], total_value: nil, currency: nil }
 
     def mock_client.transactions(account_id, include_pending: false)
       include_pending_calls << include_pending
@@ -433,17 +453,128 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     assert_equal @lunchflow_connection.reload.refreshed_at, account.balance_changed_at
   end
 
+  test "replaces the account's holdings snapshot" do
+    account = lunchflow_accounts(:linked_one)
+    seed_holding(account)
+    holdings = {
+      holdings: [
+        api_holding(symbol: "SFA", quantity: "10.5", value: "1050.25", cost_basis: "900.10"),
+        api_holding(symbol: "SFB", quantity: "3", value: "300")
+      ],
+      total_value: BigDecimal("1350.25"),
+      currency: "USD"
+    }
+
+    LunchflowClient.stub :new, stub_lunchflow_client(balance: 2500.0, holdings: holdings) do
+      Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+    end
+
+    account.reload
+    assert_equal BigDecimal("1350.25"), account.holdings_total_value
+    assert_equal %w[SFA SFB], account.holdings.order(:symbol).pluck(:symbol)
+    first_holding = account.holdings.find_by!(symbol: "SFA")
+    assert_equal BigDecimal("10.5"), first_holding.shares
+    assert_equal 105025, first_holding.market_value_minor
+    assert_equal 90010, first_holding.cost_basis_minor
+    assert_equal "000000000", first_holding.cusip
+    assert_equal({ "id" => "provider-SFA" }, first_holding.raw)
+    assert_nil account.holdings.find_by!(symbol: "SFB").cost_basis_minor
+  end
+
+  test "an empty holdings array clears the snapshot" do
+    account = lunchflow_accounts(:linked_one)
+    seed_holding(account)
+
+    LunchflowClient.stub :new, stub_lunchflow_client(balance: 2500.0, holdings: { holdings: [], total_value: BigDecimal("0"), currency: "USD" }) do
+      Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+    end
+
+    account.reload
+    assert_empty account.holdings
+    assert_nil account.holdings_total_value
+  end
+
+  test "holdings not supported clears the snapshot without touching the connection error" do
+    account = lunchflow_accounts(:linked_one)
+    seed_holding(account)
+    # The client turns a 501 into this shape.
+    not_supported = { holdings: [], total_value: nil, currency: nil }
+
+    LunchflowClient.stub :new, stub_lunchflow_client(balance: 2500.0, holdings: not_supported) do
+      Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+    end
+
+    account.reload
+    assert_empty account.holdings
+    assert_nil account.holdings_total_value
+    assert_nil @lunchflow_connection.reload.error
+  end
+
+  test "a holding in an unknown currency keeps the previous snapshot" do
+    account = lunchflow_accounts(:linked_one)
+    seed_holding(account)
+    holdings = { holdings: [ api_holding(symbol: "SFA", quantity: "1", value: "10", currency: "XYZ") ], total_value: BigDecimal("10"), currency: "XYZ" }
+
+    LunchflowClient.stub :new, stub_lunchflow_client(balance: 2600.0, holdings: holdings) do
+      Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+    end
+
+    account.reload
+    assert_equal [ "OLD" ], account.holdings.pluck(:symbol)
+    assert_equal BigDecimal("10"), account.holdings_total_value
+    assert_equal "2600.0", account.balance
+  end
+
+  test "a holdings error keeps the snapshot while balance and transactions still refresh" do
+    account = lunchflow_accounts(:linked_one)
+    seed_holding(account)
+    failure = LunchflowClient::Error.new("Holdings fetch failed")
+
+    LunchflowClient.stub :new, stub_lunchflow_client(balance: 2600.0, transactions: [ api_transaction(amount: -80.0) ], holdings: failure) do
+      Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+    end
+
+    account.reload
+    assert_equal [ "OLD" ], account.holdings.pluck(:symbol)
+    assert_equal BigDecimal("10"), account.holdings_total_value
+    assert_equal "2600.0", account.balance
+    assert_equal "-80.0", lunchflow_transactions(:transaction_one).reload.amount
+    assert_nil @lunchflow_connection.reload.error
+  end
+
   private
 
     # A client serving the linked_one fixture account (remote_id 101).
-    def stub_lunchflow_client(balance:, transactions: [])
+    # holdings: the LunchflowClient#holdings return value, or an exception to raise.
+    def stub_lunchflow_client(balance:, transactions: [], holdings: { holdings: [], total_value: nil, currency: nil })
       client = Object.new
       client.define_singleton_method(:accounts) do
         [ { "id" => 101, "name" => "Test Bank Checking", "institution_name" => "Test Bank", "provider" => "finicity", "currency" => "USD", "status" => "ACTIVE" } ]
       end
       client.define_singleton_method(:balance) { |_account_id| { "amount" => balance, "currency" => "USD" } }
       client.define_singleton_method(:transactions) { |_account_id, include_pending: false| transactions }
+      client.define_singleton_method(:holdings) do |_account_id|
+        raise holdings if holdings.is_a?(Exception)
+        holdings
+      end
       client
+    end
+
+    def api_holding(symbol:, quantity:, value:, cost_basis: nil, currency: "USD")
+      {
+        "security" => { "name" => "Sample Fund #{symbol}", "currency" => currency, "tickerSymbol" => symbol, "figi" => nil, "cusp" => "000000000", "isin" => nil },
+        "quantity" => BigDecimal(quantity),
+        "price" => BigDecimal(value) / BigDecimal(quantity),
+        "value" => BigDecimal(value),
+        "costBasis" => cost_basis && BigDecimal(cost_basis),
+        "currency" => currency,
+        "raw" => { "id" => "provider-#{symbol}" }
+      }
+    end
+
+    def seed_holding(account)
+      account.holdings.create!(symbol: "OLD", name: "Old Sample Fund", currency: "USD", shares: 1, price: 10, market_value_minor: 1000)
+      account.update!(holdings_total_value: BigDecimal("10"))
     end
 
     def api_transaction(amount:)

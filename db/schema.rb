@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_120412) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -212,6 +212,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
     t.datetime "updated_at", null: false
     t.datetime "last_seen_at"
     t.datetime "balance_changed_at"
+    t.decimal "holdings_total_value"
     t.index ["connection_id", "remote_id"], name: "index_lunchflow_accounts_on_connection_id_and_remote_id", unique: true
     t.index ["connection_id"], name: "index_lunchflow_accounts_on_connection_id"
   end
@@ -226,6 +227,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
     t.datetime "refresh_requested_at"
     t.index ["refreshed_at"], name: "index_lunchflow_connections_on_refreshed_at"
     t.index ["user_id"], name: "index_lunchflow_connections_on_user_id", unique: true
+  end
+
+  create_table "lunchflow_holdings", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "symbol"
+    t.string "name", default: "", null: false
+    t.string "currency", default: "", null: false
+    t.string "cusip"
+    t.string "figi"
+    t.string "isin"
+    t.decimal "shares", null: false
+    t.decimal "price"
+    t.decimal "market_value_minor", precision: 78, null: false
+    t.decimal "cost_basis_minor", precision: 78
+    t.jsonb "raw", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_lunchflow_holdings_on_account_id"
   end
 
   create_table "lunchflow_transactions", force: :cascade do |t|
@@ -416,6 +435,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_000000) do
   add_foreign_key "import_rules", "users"
   add_foreign_key "lunchflow_accounts", "lunchflow_connections", column: "connection_id"
   add_foreign_key "lunchflow_connections", "users"
+  add_foreign_key "lunchflow_holdings", "lunchflow_accounts", column: "account_id"
   add_foreign_key "lunchflow_transactions", "lunchflow_accounts", column: "account_id"
   add_foreign_key "passkeys", "users"
   add_foreign_key "sessions", "users"

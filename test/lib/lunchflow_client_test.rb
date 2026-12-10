@@ -69,6 +69,73 @@ class LunchflowClientTest < ActiveSupport::TestCase
     end
   end
 
+  test "holdings fetches for specific account and parses amounts as exact decimals" do
+    client = LunchflowClient.new(api_key: "test_key")
+
+    body = <<~JSON
+      {
+        "holdings": [
+          {
+            "security": { "name": "Sample Fund", "currency": "USD", "tickerSymbol": "SMPL", "figi": null, "cusp": null, "isin": null },
+            "quantity": 12345.678901234567,
+            "price": 1.5,
+            "value": 18518.5183518518505,
+            "costBasis": null,
+            "currency": "USD",
+            "raw": {}
+          }
+        ],
+        "totalValue": 18518.5183518518505,
+        "currency": "USD"
+      }
+    JSON
+    called_with = nil
+    response = holdings_response(200, body)
+
+    LunchflowClient.stub :get, ->(*args) { called_with = args; response } do
+      result = client.holdings(42)
+
+      assert_equal "/accounts/42/holdings", called_with[0]
+      assert_equal "test_key", called_with[1][:headers]["x-api-key"]
+      holding = result[:holdings].first
+      assert_instance_of BigDecimal, holding["quantity"]
+      assert_equal BigDecimal("12345.678901234567"), holding["quantity"]
+      assert_not_equal BigDecimal("12345.678901234567"), 12345.678901234567.to_d
+      assert_equal BigDecimal("18518.5183518518505"), result[:total_value]
+      assert_equal "USD", result[:currency]
+      assert_equal "SMPL", holding["security"]["tickerSymbol"]
+    end
+  end
+
+  test "holdings returns no holdings on 501" do
+    client = LunchflowClient.new(api_key: "test_key")
+    response = holdings_response(501, '{"error":"Not Implemented","message":"Holdings not supported for this account type"}')
+
+    LunchflowClient.stub :get, response do
+      assert_equal({ holdings: [], total_value: nil, currency: nil }, client.holdings(42))
+    end
+  end
+
+  test "holdings raises Error on other error status codes" do
+    client = LunchflowClient.new(api_key: "test_key")
+    response = holdings_response(500, '{"message":"Something went wrong"}')
+
+    LunchflowClient.stub :get, response do
+      error = assert_raises(LunchflowClient::Error) { client.holdings(42) }
+      assert_equal "Something went wrong", error.message
+    end
+  end
+
+  test "holdings raises Error on a malformed successful response" do
+    client = LunchflowClient.new(api_key: "test_key")
+    response = holdings_response(200, '{"holdings": [')
+
+    LunchflowClient.stub :get, response do
+      error = assert_raises(LunchflowClient::Error) { client.holdings(42) }
+      assert_match "Invalid holdings response", error.message
+    end
+  end
+
   test "raises UnauthorizedError on 401" do
     client = LunchflowClient.new(api_key: "bad_key")
 
@@ -104,4 +171,19 @@ class LunchflowClientTest < ActiveSupport::TestCase
       assert_equal "Something went wrong", error.message
     end
   end
+
+  private
+
+    # A stand-in for an HTTParty response: the raw body text, the status code,
+    # and [] over the default (Float) parse, which handle_errors! reads.
+    def holdings_response(code, body)
+      response = begin
+        JSON.parse(body)
+      rescue JSON::ParserError
+        {}
+      end
+      response.define_singleton_method(:code) { code }
+      response.define_singleton_method(:body) { body }
+      response
+    end
 end
