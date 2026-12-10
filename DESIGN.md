@@ -157,6 +157,17 @@ Rules that came with it:
 - **Inline errors** (`.text-error`): an error message shown as plain text rather than a panel, such as a CSV import's "Error" and "Preview error", the error beside an import's state in the imports list, and a Lunch Flow account's ERROR or DISCONNECTED status, in `--text-error`. Never colour error text with a literal such as `red`.
 - **Healthy status** (`.text-positive`): the counterpart for a status word that means all is well, such as a Lunch Flow account's ACTIVE, in `--color-positive`. The word carries the meaning; the colour only echoes it.
 
+### Account summary header
+
+An account's transactions page (`/accounts/:id/transactions`) opens with `accounts/_summary` (`account_summary.css`): a `--honey-pale` panel, 8px radius, 1px `--divider` border.
+
+- First line: the account name as the page's `<h1>` (`1.25rem`, weight 600, `--bark`), the kind in `--bark-light`, and "Edit account | Account details" at the right end (below 768px, on their own line).
+- Second line: the ledger balance at `1.25rem` weight 600 with tabular numbers, in `--color-positive` or `--color-negative` with its sign, then the currency code in `--bark-light` at `0.8rem`. Virtual accounts show no balance.
+- Third line, only for a linked account: each source's badge, name, and "reports $X" (`title` gives when the source reported it). When the ledger disagrees, a `.marker` "(differs by $X)" follows, whose `title` lists the usual causes. It is a prompt to check, not an error, so it is not `--text-error`. Sources stack one per line on phones.
+- The panel stays current without a reload: `Account#broadcast_summary_update` replaces it over the account's own stream whenever a transaction changes the balance (through the same path as the sidebar balance), the account is renamed or merged into, or a linked source's reported balance changes.
+
+The unfiltered `/transactions` page has no header.
+
 ### Forms
 
 - Labels are visually hidden in table rows (still present for screen readers) and shown above each field on phones, in `--accent-text` at `0.75rem`.

@@ -20,6 +20,14 @@ class Account::MergeTest < ActiveSupport::TestCase
     )
   end
 
+  test "broadcasts the target's summary header" do
+    service = Account::Merge.new(target: @target, sources: [ @source ], user: @user)
+
+    assert_turbo_stream_broadcasts([ @target, :summary ], count: 1) do
+      assert service.call, service.errors.inspect
+    end
+  end
+
   test "moves transactions from the sources onto the target" do
     service = Account::Merge.new(target: @target, sources: [ @source ], user: @user)
 

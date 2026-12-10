@@ -1,0 +1,43 @@
+<%# The account transactions page's header. Rendered with the page and replaced
+    by Account#broadcast_summary_update, so it must not depend on the request. %>
+<section id="<%= dom_id(account, :summary) %>" class="account-summary" aria-labelledby="<%= dom_id(account, :summary_title) %>">
+  <div class="account-summary__heading">
+    <h1 id="<%= dom_id(account, :summary_title) %>" class="account-summary__name"><%= account.name %></h1>
+    <span class="account-summary__kind"><%= account.kind.humanize %></span>
+    <span class="account-summary__links">
+      <%= link_to "Edit account", edit_account_path(account) %> |
+      <%= link_to "Account details", account_path(account) %>
+    </span>
+  </div>
+
+  <% if account.real? %>
+    <% balance_minor = account.balance_minor.to_i %>
+    <p class="account-summary__balance">
+      <span class="account-summary__amount <%= balance_minor.negative? ? "account-summary__amount--negative" : "account-summary__amount--positive" %>">
+        <%= amount_to_currency(balance_minor, account.currency) %>
+      </span>
+      <span class="account-summary__currency"><%= account.currency.code %></span>
+    </p>
+
+    <% reported_balances = account.reported_balances %>
+    <% if reported_balances.any? %>
+      <ul class="account-summary__sources" aria-label="Linked sources">
+        <% reported_balances.each do |reported| %>
+          <% sourceable = reported.sourceable %>
+          <li class="account-summary__source">
+            <span class="source-badge <%= source_badge_modifier(sourceable) %>"><%= source_badge_label(sourceable) %></span>
+            <span class="account-summary__source-name" title="<%= sourceable.name %>"><%= sourceable.name %></span>
+            <span title="<%= "As of #{reported.as_of.strftime("%Y-%m-%d %H:%M")}" if reported.as_of %>">
+              reports <span class="account-summary__reported"><%= amount_to_currency(reported.balance_minor, account.currency) %></span>
+            </span>
+            <% unless reported.difference_minor.zero? %>
+              <span class="marker" title="The ledger balance differs from what this source reports. Pending or not-yet-imported transactions, excluded rows, or history before the opening balance can each cause this.">
+                (differs by <%= amount_to_currency(reported.difference_minor.abs, account.currency) %>)
+              </span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+</section>

@@ -339,7 +339,7 @@ class TransactionsController < ApplicationController
     # a hidden field so Turbo Stream insertions can be scoped to the same list.
     def set_filter_account
       account_id = params[:account_id]
-      @account = current_user.accounts.find(account_id) if account_id.present?
+      @account = current_user.accounts.includes(:currency).find(account_id) if account_id.present?
     end
 
     # Whether the rows belong to a transaction's own page rather than the

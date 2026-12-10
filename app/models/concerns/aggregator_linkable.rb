@@ -6,6 +6,9 @@ module AggregatorLinkable
     has_many :ledger_accounts, class_name: "Account", through: :account_sources, source: :account
     belongs_to :connection
 
+    # The account summary header shows this balance beside the ledger's.
+    after_update_commit :broadcast_ledger_summaries, if: :saved_change_to_balance?
+
     AggregatorLinkable.register(self)
   end
 
@@ -25,6 +28,10 @@ module AggregatorLinkable
 
   def unlinked?
     !linked?
+  end
+
+  def broadcast_ledger_summaries
+    ledger_accounts.each(&:broadcast_summary_update)
   end
 
   # The name an imported ledger account starts with on the new-account form.

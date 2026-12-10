@@ -36,9 +36,11 @@ class Account::Merge
       @sources.each(&:destroy!)
     end
 
-    # reset_balance uses update_column, so broadcast the refreshed balance to the sidebar.
-    # The source removals broadcast on their own after_destroy_commit.
+    # reset_balance uses update_column, so broadcast the refreshed balance to the
+    # sidebar and the summary header. The source removals broadcast on their own
+    # after_destroy_commit.
     @target.broadcast_sidebar_update
+    @target.broadcast_summary_update
     true
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => e
     @errors << e.message

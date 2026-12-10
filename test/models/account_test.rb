@@ -689,6 +689,93 @@ class AccountTest < ActiveSupport::TestCase
     assert_includes duplicate.errors[:name], "has already been taken"
   end
 
+  test "reported_balances lists each linked source's balance with no difference when it matches the ledger" do
+    account = accounts(:linked_asset)
+    account.update_column(:balance_minor, 100_000)
+
+    reported = account.reported_balances
+
+    assert_equal 1, reported.size
+    assert_equal simplefin_accounts(:linked_one), reported.first.sourceable
+    assert_equal 100_000, reported.first.balance_minor
+    assert_equal 0, reported.first.difference_minor
+    assert_equal simplefin_accounts(:linked_one).balance_date, reported.first.as_of
+  end
+
+  test "reported_balances gives the ledger minus the reported balance when they differ" do
+    account = accounts(:lunchflow_linked_asset)
+    account.update_column(:balance_minor, 240_000)
+
+    reported = account.reported_balances.sole
+
+    assert_equal 250_000, reported.balance_minor
+    assert_equal(-10_000, reported.difference_minor)
+    assert_equal lunchflow_connections(:one).refreshed_at, reported.as_of
+  end
+
+  test "reported_balances compares an owed liability balance without flipping its sign" do
+    account = accounts(:unlinked_liability)
+    account.update_column(:balance_minor, -45_067)
+    simplefin_account = simplefin_accounts(:unlinked_one)
+    simplefin_account.update!(balance: "-450.67")
+    AccountSource.create!(account: account, sourceable: simplefin_account)
+
+    reported = account.reported_balances.sole
+
+    assert_equal(-45_067, reported.balance_minor)
+    assert_equal 0, reported.difference_minor
+  end
+
+  test "reported_balances skips a source that reports no balance" do
+    account = accounts(:linked_asset)
+    simplefin_accounts(:linked_one).update_column(:balance, nil)
+
+    assert_empty account.reported_balances
+  end
+
+  test "reported_balances is empty for an account with no sources" do
+    assert_empty accounts(:asset_account).reported_balances
+  end
+
+  test "broadcast_summary_update replaces the account's summary header on its own stream" do
+    account = accounts(:linked_asset)
+
+    streams = capture_turbo_stream_broadcasts([ account, :summary ]) do
+      account.broadcast_summary_update
+    end
+
+    stream = streams.sole
+    assert_equal "replace", stream["action"]
+    assert_equal ActionView::RecordIdentifier.dom_id(account, :summary), stream["target"]
+    template = stream.at("template").inner_html
+    assert_includes template, account.name
+    assert_includes template, "account-summary__balance"
+  end
+
+  test "broadcast_summary_update does nothing for a virtual account" do
+    account = Account.opening_balance_for(user: users(:one), kind: :revenue)
+
+    assert_no_turbo_stream_broadcasts([ account, :summary ]) do
+      account.broadcast_summary_update
+    end
+  end
+
+  test "renaming an account broadcasts its summary header" do
+    account = accounts(:expense_account)
+
+    assert_turbo_stream_broadcasts([ account, :summary ], count: 1) do
+      account.update!(name: "Renamed Expense")
+    end
+  end
+
+  test "a change other than name or kind does not broadcast the summary header" do
+    account = accounts(:asset_account)
+
+    assert_no_turbo_stream_broadcasts([ account, :summary ]) do
+      account.update!(currency: currencies(:eur))
+    end
+  end
+
   test "broadcast_sidebar_update emits an update turbo stream targeting the account's sidebar link" do
     account = accounts(:asset_account)
 

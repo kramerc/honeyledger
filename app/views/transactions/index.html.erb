@@ -1,6 +1,11 @@
-<% content_for :title, "Transactions" %>
-
-<h1 class="sr-only">Transactions</h1>
+<% if @account %>
+  <% content_for :title, @account.name %>
+  <%= turbo_stream_from @account, :summary %>
+  <%= render "accounts/summary", account: @account %>
+<% else %>
+  <% content_for :title, "Transactions" %>
+  <h1 class="sr-only">Transactions</h1>
+<% end %>
 
 <div class="transactions-filter">
   <% if @show_excluded %>

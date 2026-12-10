@@ -44,6 +44,19 @@ class Account < ApplicationRecord
   scope :linkable, -> { where(kind: %i[ asset liability ]) }
   scope :unlinked, -> { where.missing(:account_sources) }
 
+  # A linked aggregator account's own balance beside the ledger's, for the
+  # account summary header. difference_minor is ledger minus reported.
+  ReportedBalance = Data.define(:sourceable, :balance_minor, :as_of, :difference_minor)
+
+  # Broadcasts the sidebar link and the summary header of each real account in
+  # ids, after something changed their balances.
+  def self.broadcast_balances(ids)
+    real.where(id: ids).includes(:currency).find_each do |account|
+      account.broadcast_sidebar_update
+      account.broadcast_summary_update
+    end
+  end
+
   def self.find_or_create_for_import(user:, description:, kind:, currency:, skip_rules: false)
     unless skip_rules
       rule = user.import_rules.for_description(description).first
@@ -169,6 +182,39 @@ class Account < ApplicationRecord
     )
   end
 
+  # Each linked source's reported balance, in this account's minor units. Ledger
+  # balances are deposits minus withdrawals and the aggregators sign theirs the
+  # same way (an owed card balance is negative on both), so they compare as-is.
+  # Sources that report no balance are left out.
+  def reported_balances
+    return [] if virtual? || currency.nil?
+
+    account_sources.includes(sourceable: :connection).filter_map do |account_source|
+      sourceable = account_source.sourceable
+      next if sourceable.nil? || sourceable.balance.blank?
+
+      reported_minor = Minorable::Helpers.minor_from(sourceable.balance, currency.decimal_places)
+      as_of = (sourceable.balance_date if sourceable.respond_to?(:balance_date)) || sourceable.connection&.refreshed_at
+      ReportedBalance.new(
+        sourceable: sourceable,
+        balance_minor: reported_minor,
+        as_of: as_of,
+        difference_minor: balance_minor.to_i - reported_minor
+      )
+    end
+  end
+
+  def broadcast_summary_update
+    return if virtual?
+
+    broadcast_replace_to(
+      self, :summary,
+      target: [ self, :summary ],
+      partial: "accounts/summary",
+      locals: { account: self }
+    )
+  end
+
   def broadcast_sidebar_insert
     broadcast_append_to(
       user, :sidebar,
@@ -191,6 +237,7 @@ class Account < ApplicationRecord
       elsif saved_change_to_name?
         broadcast_sidebar_update
       end
+      broadcast_summary_update if saved_change_to_name? || saved_change_to_kind?
     end
 
     def name_not_reserved
