@@ -20,9 +20,24 @@
   margin-bottom: 4px;
 }
 
-/* Ordinary links (main a) at body size, separated by " | ". */
+/* Styled like the accounts index header's actions: 0.875rem, normal
+   weight, no underline until hover, set apart by a gap. */
 .account-summary__links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   font-size: 0.875rem;
+}
+
+.account-summary__links a {
+  color: var(--honey-dark);
+  text-decoration: none;
+}
+
+.account-summary__links a:hover {
+  color: var(--honey);
+  text-decoration: underline;
 }
 
 .account-summary__title {

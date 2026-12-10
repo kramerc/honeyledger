@@ -8,9 +8,9 @@
     </div>
     <div class="account-summary__links">
       <% if account.real? %>
-        <%= link_to "Import CSV", account_csv_imports_path(account) %> |
+        <%= link_to "Import CSV", account_csv_imports_path(account) %>
       <% end %>
-      <%= link_to "Edit account", edit_account_path(account) %> |
+      <%= link_to "Edit account", edit_account_path(account) %>
       <%= link_to "Account details", account_path(account) %>
     </div>
   </div>
