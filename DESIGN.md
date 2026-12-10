@@ -91,7 +91,8 @@ The main data tables (transactions, accounts, passkeys) are CSS grids of `.row` 
 
 ### Links and action clusters
 
-- Two or more inline text links on one line are separated by a literal ` | `.
+- Two or more inline text links in a line of copy are separated by a literal ` | ` ("Login | Sign up", "Back to imports | Account transactions").
+- A page header's actions (the accounts index header, the account summary header) are not copy: they sit in a flex container with a 12px gap and no delimiter, as `0.875rem` normal-weight links with no underline until hover. A text button among them (`.button--text`) takes the same size, weight, and hover.
 - Two or more buttons (or a link mixed with a `button_to`) sit in a flex container with a small gap and no delimiter; in a table cell that is `.table-actions` on a `div` or `form` inside the `td` (never the `td` itself, which would lose its borders). `app/views/integrations/show.html.erb` is the reference.
 - No middots, bullets, or slashes as separators, and no `→` appended to link text.
 
