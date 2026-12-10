@@ -48,10 +48,10 @@ class Simplefin::HoldingTest < ActiveSupport::TestCase
     assert_equal 123_457, holding.reload.market_value_minor
   end
 
-  test "falls back to the account currency when the holding currency is unknown" do
+  test "an explicit currency the app doesn't know resolves to nil" do
     holding = @simplefin_account.holdings.new(currency: "ZZZ")
 
-    assert_equal @simplefin_account.ledger_currency, holding.ledger_currency
+    assert_nil holding.ledger_currency
   end
 
   test "a missing cost basis is stored as nil" do

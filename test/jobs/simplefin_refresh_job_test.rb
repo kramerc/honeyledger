@@ -517,7 +517,7 @@ class Simplefin::RefreshJobTest < ActiveJob::TestCase
     holding = simplefin_account.holdings.find_by!(remote_id: "holding_new")
     assert_equal "TEST", holding.symbol
     assert_equal "Sample Fund", holding.name
-    assert_equal "", holding.currency
+    assert_equal "USD", holding.currency # blank upstream: stores the account currency it was scaled with
     assert_equal BigDecimal("12.3456"), holding.shares
     assert_equal BigDecimal("81.0001"), holding.purchase_price
     assert_equal 123_456, holding.market_value_minor
@@ -612,6 +612,24 @@ class Simplefin::RefreshJobTest < ActiveJob::TestCase
 
     assert_equal 500, existing_holding.reload.market_value_minor
     assert_equal [ "holding_kept" ], simplefin_account.holdings.pluck(:remote_id)
+  end
+
+  test "skips a holding with an explicit unknown currency even when the account's is known" do
+    simplefin_account = simplefin_accounts(:unlinked_one)
+    holdings = [
+      { "id" => "holding_priced", "currency" => "", "shares" => "1", "market_value" => "10.00" },
+      { "id" => "holding_unknown", "currency" => "ZZZ", "shares" => "1", "market_value" => "1.000" }
+    ]
+
+    client = stub_holdings_client(remote_id: simplefin_account.remote_id, holdings: holdings, currency: "USD")
+    SimplefinClient.stub :new, client do
+      Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+    end
+
+    holding = simplefin_account.holdings.sole
+    assert_equal "holding_priced", holding.remote_id
+    assert_equal "USD", holding.currency
+    assert_equal 1000, holding.market_value_minor
   end
 
   private
