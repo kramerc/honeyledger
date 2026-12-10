@@ -2,12 +2,17 @@
     by Account#broadcast_summary_update, so it must not depend on the request. %>
 <section id="<%= dom_id(account, :summary) %>" class="account-summary" aria-labelledby="<%= dom_id(account, :summary_title) %>">
   <div class="account-summary__heading">
-    <h1 id="<%= dom_id(account, :summary_title) %>" class="account-summary__name"><%= account.name %></h1>
-    <span class="account-summary__kind"><%= account.kind.humanize %></span>
-    <span class="account-summary__links">
+    <div class="account-summary__title">
+      <h1 id="<%= dom_id(account, :summary_title) %>"><%= account.name %></h1>
+      <span class="account-summary__kind"><%= account.kind.humanize %></span>
+    </div>
+    <div class="account-summary__links">
+      <% if account.real? %>
+        <%= link_to "Import CSV", account_csv_imports_path(account) %> |
+      <% end %>
       <%= link_to "Edit account", edit_account_path(account) %> |
       <%= link_to "Account details", account_path(account) %>
-    </span>
+    </div>
   </div>
 
   <% if account.real? %>

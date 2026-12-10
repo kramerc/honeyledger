@@ -1,42 +1,50 @@
-/* The account transactions page's header: name, ledger balance, and each
-   linked source's reported balance (accounts/_summary). */
+/* The account transactions page's header (accounts/_summary): the account's
+   name and links, then its ledger balance and each linked source's reported
+   balance. */
 .account-summary {
-  background: var(--honey-pale);
-  border: 1px solid var(--divider);
-  border-radius: 8px;
-  padding: 12px 16px;
   margin-bottom: 12px;
+}
+
+.account-summary__balance,
+.account-summary__sources {
   font-size: 0.875rem;
   color: var(--bark-medium);
 }
 
 .account-summary__heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px 12px;
+  margin-bottom: 4px;
 }
 
-.account-summary__name {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: var(--bark);
+/* Ordinary links (main a) at body size, separated by " | ". */
+.account-summary__links {
+  font-size: 0.875rem;
+}
+
+.account-summary__title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   min-width: 0;
+}
+
+.account-summary__title h1 {
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
 .account-summary__kind {
+  font-size: 0.875rem;
   color: var(--bark-light);
 }
 
-.account-summary__links {
-  margin-left: auto;
-  font-size: 0.8rem;
-}
-
 .account-summary__balance {
-  margin: 4px 0 0;
+  margin: 0;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
@@ -44,7 +52,7 @@
 }
 
 .account-summary__amount {
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -65,7 +73,7 @@
 
 .account-summary__sources {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
@@ -92,15 +100,6 @@
 }
 
 @media (max-width: 767px) {
-  .account-summary {
-    padding: 10px 12px;
-  }
-
-  .account-summary__links {
-    margin-left: 0;
-    flex-basis: 100%;
-  }
-
   .account-summary__sources {
     flex-direction: column;
   }

@@ -13,9 +13,6 @@
   <% else %>
     <%= link_to "Show excluded transactions", transactions_page_path(account: @account, show_excluded: true) %>
   <% end %>
-  <% if @account&.real? %>
-    | <%= link_to "Import CSV", account_csv_imports_path(@account) %>
-  <% end %>
 </div>
 
 <div data-controller="transactions--selection">
