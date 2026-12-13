@@ -1,7 +1,8 @@
 name: Docker
 
 # Publishes ghcr.io/kramerc/honeyledger for deployments that pull a prebuilt
-# image (e.g. Kubernetes). Tags: sha-<short> (immutable, pin this) and main.
+# image (e.g. Kubernetes). Tags: sha-<short> (immutable, pin this) and main
+# (default branch only).
 
 permissions:
   contents: read
@@ -41,7 +42,9 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=sha,prefix=sha-
-            type=raw,value=main
+            # A manual dispatch on another ref gets only its sha- tag; :main
+            # always tracks the default branch.
+            type=raw,value=main,enable={{is_default_branch}}
 
       - name: Build and push
         uses: docker/build-push-action@v7
