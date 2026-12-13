@@ -38,12 +38,12 @@ jobs:
       - name: Image metadata
         id: meta
         uses: docker/metadata-action@v6
+        # A manual dispatch on another ref gets only its sha- tag; :main
+        # always tracks the default branch.
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=sha,prefix=sha-
-            # A manual dispatch on another ref gets only its sha- tag; :main
-            # always tracks the default branch.
             type=raw,value=main,enable={{is_default_branch}}
 
       - name: Build and push
