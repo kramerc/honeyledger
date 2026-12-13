@@ -102,14 +102,21 @@ class DashboardsTest < ApplicationSystemTestCase
     user = users(:one)
     user.lunchflow_connection.update!(error: nil, refreshed_at: 1.hour.ago)
     user.simplefin_connection.update!(refreshed_at: 5.days.ago)
-    # Requested long enough ago that the queued state lapses a few seconds from
-    # now, leaving sign-in time to render the queued button first even on a
-    # busy parallel run.
-    user.simplefin_connection.update_column(:refresh_requested_at, RefreshTrackable::QUEUED_FOR.ago + 6.seconds)
+    user.simplefin_connection.mark_refresh_requested
+    queued_until = user.simplefin_connection.refresh_queued_until
     sign_in_as(user)
 
     within(".dashboard__attention-item", text: "SimpleFIN was last refreshed 5 days ago") do
       assert_button "Refresh queued", disabled: true
+      assert_selector "form[data-controller='reload-at'][data-reload-at-time-value='#{queued_until.iso8601}']", visible: :all
+
+      # Expire the server's request before advancing the browser's timer.
+      user.simplefin_connection.update_column(:refresh_requested_at, RefreshTrackable::QUEUED_FOR.ago - 1.second)
+      page.execute_script(<<~JS)
+        document.querySelector("form[data-controller='reload-at']").setAttribute(
+          "data-reload-at-time-value", new Date(Date.now() - 2000).toISOString()
+        )
+      JS
       using_wait_time(20) { assert_button "Refresh now", disabled: false }
     end
   end
