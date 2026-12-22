@@ -14,6 +14,38 @@ class ApplicationHelperTest < ActionView::TestCase
     with_path("/")
   end
 
+  # running_git_sha
+
+  def with_version_env(git_sha:, kamal_version:)
+    original = ENV.to_h.slice("GIT_SHA", "KAMAL_VERSION")
+    ENV.update("GIT_SHA" => git_sha, "KAMAL_VERSION" => kamal_version)
+    yield
+  ensure
+    ENV.update({ "GIT_SHA" => nil, "KAMAL_VERSION" => nil }.merge(original))
+  end
+
+  test "running_git_sha prefers the commit baked into the image" do
+    with_version_env(git_sha: "a" * 40, kamal_version: "b" * 40) do
+      assert_equal "a" * 40, running_git_sha
+    end
+  end
+
+  test "running_git_sha falls back to the Kamal version without its uncommitted suffix" do
+    with_version_env(git_sha: "", kamal_version: "#{"b" * 40}_uncommitted_0123456789abcdef") do
+      assert_equal "b" * 40, running_git_sha
+    end
+  end
+
+  test "running_git_sha is nil when the build supplied no commit" do
+    with_version_env(git_sha: "", kamal_version: nil) { assert_nil running_git_sha }
+    with_version_env(git_sha: "unknown", kamal_version: nil) { assert_nil running_git_sha }
+  end
+
+  test "running_git_sha is nil when the value only starts like a commit" do
+    with_version_env(git_sha: "deadbeef-release", kamal_version: nil) { assert_nil running_git_sha }
+    with_version_env(git_sha: "a" * 41, kamal_version: nil) { assert_nil running_git_sha }
+  end
+
   # nav_link_to
 
   test "nav_link_to renders a link with the given name and url" do

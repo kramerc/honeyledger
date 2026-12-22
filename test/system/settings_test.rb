@@ -13,6 +13,23 @@ class SettingsTest < ApplicationSystemTestCase
     assert_text "Passkeys"
   end
 
+  test "the sidebar shows the running commit only when logged in" do
+    original = ENV["GIT_SHA"]
+    ENV["GIT_SHA"] = "0123456789abcdef0123456789abcdef01234567"
+    visit settings_path
+
+    within "#main-sidebar" do
+      version = find_link("0123456", exact: true)
+      assert_equal "https://github.com/kramerc/honeyledger/commit/#{ENV["GIT_SHA"]}", version[:href]
+    end
+
+    accept_confirm { click_link "Logout" }
+    assert_link "Login"
+    assert_no_link "0123456"
+  ensure
+    ENV["GIT_SHA"] = original
+  end
+
   test "lists each passkey with when it was added and last used" do
     visit settings_path
 

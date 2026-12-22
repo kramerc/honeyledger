@@ -69,6 +69,11 @@ USER 1000:1000
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --chown=rails:rails --from=build /rails /rails
 
+# Commit the image was built from, shown at the bottom of the sidebar. Declared
+# last because it changes on every build and would invalidate later layers.
+ARG GIT_SHA=""
+ENV GIT_SHA="${GIT_SHA}"
+
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 

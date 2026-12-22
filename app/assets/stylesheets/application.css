@@ -97,9 +97,25 @@ header h1 {
   width: clamp(100px, var(--sidebar-width), 500px);
   flex-shrink: 0;
   overflow: auto;
+  display: flex;
+  flex-direction: column;
 
   background-color: var(--honey-pale);
   border-right: 1px solid var(--divider);
+}
+
+/* Running commit: after the links, or at the bottom when they don't fill the sidebar */
+.sidebar-version {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: 12px 10px;
+  font-size: 0.7rem;
+  color: var(--bark-light);
+  text-decoration: none;
+}
+
+.sidebar-version:hover {
+  text-decoration: underline;
 }
 
 .sidebar h1,
@@ -124,6 +140,10 @@ header h1 {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--bark-light);
+}
+
+.sidebar nav {
+  flex-shrink: 0;
 }
 
 .sidebar nav ul {
