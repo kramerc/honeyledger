@@ -1,11 +1,11 @@
 class Lunchflow::Account < ApplicationRecord
   include Minorable
   include AggregatorLinkable
+  include HoldsPositions
 
   minorable :balance, with: :ledger_currency
 
   has_many :transactions, dependent: :destroy
-  has_many :holdings, dependent: :destroy
 
   validates :remote_id, uniqueness: { scope: :connection_id }
 
@@ -42,4 +42,16 @@ class Lunchflow::Account < ApplicationRecord
       transacted_at: oldest_date.beginning_of_day
     }
   end
+
+  private
+
+    # Lunch Flow reports the holdings' total itself; prefer it to our own sum.
+    def holdings_total_minor(reported_currency)
+      Minorable::Helpers.minor_from(holdings_total_value, reported_currency.decimal_places) || super
+    end
+
+    # The reported total feeds the cash split, so a change to it alone counts.
+    def displayed_holdings
+      [ holdings_total_value, super ]
+    end
 end

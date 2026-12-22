@@ -45,9 +45,17 @@ class Simplefin::RefreshJob < ApplicationJob
       sf_account.balance_date = sf_account_data["balance-date"] ? Time.at(sf_account_data["balance-date"]) : nil
       sf_account.extra = sf_account_data["extra"]
       sf_account.last_seen_at = refreshed_at
-      sf_account.save!
+      sf_account.hold_summary_broadcasts do
+        sf_account.save!
+        refresh_transactions(sf_account, sf_account_data["transactions"])
+        refresh_holdings(sf_account, sf_account_data["holdings"], refreshed_at) if sf_account_data.key?("holdings")
+      end
 
-      sf_account_data["transactions"].each do |sf_transaction_data|
+      Simplefin::ImportTransactionsJob.perform_later(simplefin_account_id: sf_account.id) if sf_account.linked?
+    end
+
+    def refresh_transactions(sf_account, transactions_data)
+      transactions_data.each do |sf_transaction_data|
         sf_transaction = Simplefin::Transaction.find_or_initialize_by(
           account: sf_account,
           remote_id: sf_transaction_data["id"]
@@ -65,10 +73,6 @@ class Simplefin::RefreshJob < ApplicationJob
         sf_transaction.synced_at = Time.current if sf_transaction.changed?
         sf_transaction.save!
       end
-
-      refresh_holdings(sf_account, sf_account_data["holdings"], refreshed_at) if sf_account_data.key?("holdings")
-
-      Simplefin::ImportTransactionsJob.perform_later(simplefin_account_id: sf_account.id) if sf_account.linked?
     end
 
     # Replaces the account's holdings with the response's, as a snapshot: each
@@ -78,11 +82,7 @@ class Simplefin::RefreshJob < ApplicationJob
     def refresh_holdings(sf_account, holdings_data, refreshed_at)
       holdings_data = Array(holdings_data)
 
-      Simplefin::Account.transaction do
-        # Serializes overlapping refreshes of one account, whose prunes would
-        # otherwise delete each other's freshly saved holdings.
-        sf_account.lock!
-
+      sf_account.update_holdings_snapshot do
         holdings_data.each do |holding_data|
           holding = sf_account.holdings.find_or_initialize_by(remote_id: holding_data["id"].to_s)
           holding.symbol = holding_data["symbol"].to_s

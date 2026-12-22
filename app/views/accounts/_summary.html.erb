@@ -39,6 +39,11 @@
                 reports <span class="account-summary__reported"><%= aggregator_balance(sourceable) %></span> <%= aggregator_currency(sourceable) %>
               <% end %>
             </span>
+            <% if (split = sourceable.cash_split) %>
+              <span class="account-summary__split">
+                (<%= amount_to_currency(split.cash_minor, split.currency) %> cash, <%= amount_to_currency(split.investments_minor, split.currency) %> investments)
+              </span>
+            <% end %>
             <% if reported.comparable? && !reported.difference_minor.zero? %>
               <span class="marker" title="The ledger balance differs from what this source reports. Pending or not-yet-imported transactions, excluded rows, or history before the opening balance can each cause this.">
                 (differs by <%= amount_to_currency(reported.difference_minor.abs, account.currency) %>)
@@ -48,5 +53,7 @@
         <% end %>
       </ul>
     <% end %>
+
+    <%= render partial: "accounts/positions", collection: account.sources_with_positions, as: :source %>
   <% end %>
 </section>

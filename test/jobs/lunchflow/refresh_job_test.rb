@@ -542,6 +542,56 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     assert_nil @lunchflow_connection.reload.error
   end
 
+  test "a holdings change alone broadcasts the linked account's summary header, once" do
+    refresh = lambda do |total_value|
+      holdings = { holdings: [ api_holding(symbol: "SFA", quantity: "1", value: "300") ], total_value: BigDecimal(total_value), currency: "USD" }
+      LunchflowClient.stub :new, stub_lunchflow_client(balance: "2500.00", holdings: holdings) do
+        Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+      end
+    end
+    stream = [ accounts(:lunchflow_linked_asset), :summary ]
+
+    assert_turbo_stream_broadcasts(stream, count: 1) { refresh.call("300") }
+    # The rows are recreated with new ids, but nothing shown differs.
+    assert_empty capture_turbo_stream_broadcasts(stream) { refresh.call("300") }
+    assert_turbo_stream_broadcasts(stream, count: 1) { refresh.call("301") }
+  end
+
+  test "a balance and holdings change together broadcast one header drawn from both" do
+    holdings = { holdings: [ api_holding(symbol: "SFA", quantity: "1", value: "600") ], total_value: BigDecimal("600"), currency: "USD" }
+
+    streams = capture_turbo_stream_broadcasts([ accounts(:lunchflow_linked_asset), :summary ]) do
+      LunchflowClient.stub :new, stub_lunchflow_client(balance: "1000.00", holdings: holdings) do
+        Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+      end
+    end
+
+    assert_equal 1, streams.size
+    assert_includes streams.first.at("template").inner_html, "$400.00 cash, $600.00 investments"
+  end
+
+  test "a holdings total in another currency is not stored, so the positions are summed" do
+    account = lunchflow_accounts(:linked_one)
+    holdings = { holdings: [ api_holding(symbol: "SFA", quantity: "1", value: "600") ], total_value: BigDecimal("550"), currency: "EUR" }
+
+    LunchflowClient.stub :new, stub_lunchflow_client(balance: "1000.00", holdings: holdings) do
+      Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+    end
+
+    assert_nil account.reload.holdings_total_value
+    assert_equal 60_000, account.cash_split.investments_minor
+  end
+
+  test "a holdings total that names no currency is taken to be in the account's" do
+    holdings = { holdings: [ api_holding(symbol: "SFA", quantity: "1", value: "600") ], total_value: BigDecimal("601"), currency: nil }
+
+    LunchflowClient.stub :new, stub_lunchflow_client(balance: "1000.00", holdings: holdings) do
+      Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+    end
+
+    assert_equal BigDecimal("601"), lunchflow_accounts(:linked_one).reload.holdings_total_value
+  end
+
   private
 
     # A client serving the linked_one fixture account (remote_id 101).

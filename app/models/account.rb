@@ -215,6 +215,14 @@ class Account < ApplicationRecord
     end
   end
 
+  # Linked sources that mirror brokerage positions, for the account summary
+  # header's positions tables.
+  def sources_with_positions
+    return [] if virtual?
+
+    account_sources.includes(:sourceable).filter_map(&:sourceable).select { |sourceable| sourceable.positions.any? }
+  end
+
   def broadcast_summary_update
     return if virtual?
 

@@ -632,6 +632,47 @@ class Simplefin::RefreshJobTest < ActiveJob::TestCase
     assert_equal 1000, holding.market_value_minor
   end
 
+  test "a holdings change alone broadcasts the linked account's summary header, once" do
+    freeze_time
+    holding = simplefin_holdings(:sample_fund)
+    data = { "id" => holding.remote_id, "symbol" => "TEST", "description" => "Sample Fund", "currency" => "USD",
+             "shares" => "10.5", "market_value" => "1050.00", "cost_basis" => "998.80" }
+    refresh = lambda do |holdings|
+      SimplefinClient.stub :new, stub_holdings_client(remote_id: holding.account.remote_id, holdings: holdings) do
+        Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+      end
+    end
+    # Settles the balance date, which broadcasts on its own.
+    refresh.call([ data ])
+
+    assert_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ], count: 1) do
+      refresh.call([ data.merge("market_value" => "1100.00") ])
+    end
+    unchanged = capture_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ]) do
+      refresh.call([ data.merge("market_value" => "1100.00") ])
+    end
+    assert_empty unchanged
+    assert_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ], count: 1) do
+      refresh.call([])
+    end
+  end
+
+  test "a balance and holdings change together broadcast one header drawn from both" do
+    holding = simplefin_holdings(:sample_fund)
+    holding.account.update!(balance: "1500.00")
+    holdings = [ { "id" => holding.remote_id, "symbol" => "TEST", "description" => "Sample Fund", "currency" => "USD", "shares" => "1", "market_value" => "600.00" } ]
+
+    # The stub reports a 1000.00 balance.
+    streams = capture_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ]) do
+      SimplefinClient.stub :new, stub_holdings_client(remote_id: holding.account.remote_id, holdings: holdings) do
+        Simplefin::RefreshJob.perform_now(@simplefin_connection.id)
+      end
+    end
+
+    assert_equal 1, streams.size
+    assert_includes streams.first.at("template").inner_html, "$400.00 cash, $600.00 investments"
+  end
+
   private
 
     # A client serving the linked_one fixture account with its fixture transaction.

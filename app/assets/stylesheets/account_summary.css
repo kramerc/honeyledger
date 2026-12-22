@@ -110,11 +110,87 @@
   white-space: nowrap;
 }
 
-.account-summary__reported {
+.account-summary__reported,
+.account-summary__split {
   font-variant-numeric: tabular-nums;
 }
 
+/* A source's brokerage positions. The fit-columns controller drops the
+   optional columns only when the table would overflow; their values then move
+   under Symbol and Market Value, so nothing is lost. */
+.positions {
+  margin-top: 12px;
+}
+
+.positions h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.positions__source {
+  color: var(--bark-medium);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.positions__name {
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.positions .positions__gain--positive {
+  color: var(--color-positive);
+}
+
+.positions .positions__gain--negative {
+  color: var(--color-negative);
+}
+
+.positions__detail {
+  display: none;
+  color: var(--bark-medium);
+  font-size: 0.8rem;
+}
+
+.positions__wrap--compact .positions__optional {
+  display: none;
+}
+
+.positions__wrap--compact .positions__detail {
+  display: block;
+}
+
+.positions__wrap--compact {
+  width: 100%;
+}
+
+/* The header wraps to leave room for the name, which wraps too: a touch
+   screen has no way to read the rest of a truncated one. */
+.positions__wrap--compact .data-table th {
+  white-space: normal;
+}
+
+.positions__detail--name {
+  /* Asks for only 10ch when the columns are sized, then fills its column. */
+  width: 10ch;
+  min-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 767px) {
+  /* Compact until the controller has measured, so phones never paint an
+     overflowing table first. */
+  .positions__wrap:not(.positions__wrap--full) .positions__optional {
+    display: none;
+  }
+
+  .positions__wrap:not(.positions__wrap--full) .positions__detail {
+    display: block;
+  }
+
   .account-summary__sources {
     flex-direction: column;
   }

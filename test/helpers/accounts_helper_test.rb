@@ -5,6 +5,21 @@ class AccountsHelperTest < ActionView::TestCase
   include ApplicationHelper
   include CurrenciesHelper
 
+  # position_amount, position_shares
+
+  test "position_amount formats in the position's currency and dashes what the feed left out" do
+    assert_equal "$12.34", position_amount(1234, currencies(:usd))
+    assert_equal "—", position_amount(nil, currencies(:usd))
+    assert_equal "—", position_amount(1234, nil)
+  end
+
+  test "position_shares keeps the share count's own precision" do
+    assert_equal "1,234", position_shares(BigDecimal("1234"))
+    assert_equal "10.5", position_shares(BigDecimal("10.500"))
+    assert_equal "0.00012345", position_shares(BigDecimal("0.00012345"))
+  end
+
+
   # account_sidebar_link
 
   test "account_sidebar_link renders link to account transactions path" do
