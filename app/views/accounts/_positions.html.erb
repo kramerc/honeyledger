@@ -1,7 +1,17 @@
-<%# One linked source's brokerage positions, part of the account summary header. %>
+<%# One linked source's brokerage positions, part of the account summary header.
+    reported is nil when the source reports no balance. %>
 <section class="positions" id="<%= dom_id(source, :positions) %>" aria-labelledby="<%= dom_id(source, :positions_title) %>"
          data-controller="fit-columns" data-fit-columns-full-class="positions__wrap--full" data-fit-columns-compact-class="positions__wrap--compact">
-  <h2 id="<%= dom_id(source, :positions_title) %>">Positions <span class="positions__source"><%= source.name %></span></h2>
+  <div class="positions__heading">
+    <h2 id="<%= dom_id(source, :positions_title) %>">
+      Positions
+      <span class="source-badge <%= source_badge_modifier(source) %>"><%= source_badge_label(source) %></span>
+      <span class="positions__source"><%= source.name %></span>
+    </h2>
+    <% if reported %>
+      <%= render "accounts/reported_balance", reported: reported, account: account %>
+    <% end %>
+  </div>
   <div class="data-table-wrap data-table-wrap--fit positions__wrap" data-fit-columns-target="wrapper">
     <table class="data-table">
       <thead>

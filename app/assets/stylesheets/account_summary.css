@@ -1,6 +1,6 @@
 /* The account transactions page's header (accounts/_summary): the account's
    name and links, then its ledger balance and each linked source's reported
-   balance. */
+   balance, which sits in the Positions heading for a source with positions. */
 .account-summary {
   margin-bottom: 12px;
 }
@@ -122,10 +122,27 @@
   margin-top: 12px;
 }
 
+/* The title, badge, and name, then what the source reports. */
+.positions__heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-bottom: 6px;
+  color: var(--bark-medium);
+  font-size: 0.875rem;
+}
+
 .positions h2 {
-  margin: 0 0 6px;
+  margin: 0;
+  min-width: 0;
   font-size: 1rem;
   overflow-wrap: anywhere;
+}
+
+.positions .source-badge {
+  margin: 0 2px;
+  vertical-align: 1px;
 }
 
 .positions__source {

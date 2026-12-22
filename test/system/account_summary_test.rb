@@ -95,10 +95,12 @@ class AccountSummaryTest < ApplicationSystemTestCase
     visit account_transactions_path(account)
 
     within("#" + dom_id(account, :summary)) do
-      assert_text "reports $1,500.00"
-      assert_text "($150.00 cash, $1,350.00 investments)"
+      assert_no_selector ".account-summary__sources"
       within(".positions") do
-        assert_selector "h2", text: "Positions Test Checking"
+        assert_selector "h2", text: "Positions SimpleFIN Test Checking"
+        assert_selector "h2 .source-badge", text: "SimpleFIN"
+        assert_text "reports $1,500.00"
+        assert_text "($150.00 cash, $1,350.00 investments)"
         assert_equal [ "Symbol", "Name", "Shares", "Market Value", "Cost Basis", "Unrealized Gain", "Currency" ], all("th").map(&:text)
         rows = all("tbody tr").map { |row| row.all("td").map(&:text) }
         assert_equal [ "TEST", "Sample Fund", "10.5", "$1,050.00", "$998.80", "$51.20", "USD" ], rows[0]
@@ -118,6 +120,33 @@ class AccountSummaryTest < ApplicationSystemTestCase
 
     assert_text "($500.00 cash, $2,000.00 investments)"
     within(".positions") { assert_text "SMPL" }
+  end
+
+  test "only the sources without holdings are listed above the positions" do
+    account = accounts(:linked_asset)
+    account.account_sources.create!(sourceable: lunchflow_accounts(:unlinked_one))
+    lunchflow_accounts(:unlinked_one).update!(balance: "75.00", currency: "USD")
+
+    visit account_transactions_path(account)
+
+    within(".account-summary__sources") do
+      assert_selector ".source-badge", text: "Lunch Flow", count: 1
+      assert_text "reports $75.00"
+      assert_no_text "SimpleFIN"
+    end
+    within(".positions") { assert_selector "h2 .source-badge", text: "SimpleFIN" }
+  end
+
+  test "a source with holdings but no reported balance still shows its badge and positions" do
+    simplefin_accounts(:linked_one).update_columns(balance: nil)
+
+    visit account_transactions_path(accounts(:linked_asset))
+
+    within(".positions") do
+      assert_selector "h2 .source-badge", text: "SimpleFIN"
+      assert_text "Sample Fund"
+      assert_no_text "reports"
+    end
   end
 
   test "a source without holdings shows no split and no positions" do
