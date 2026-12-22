@@ -34,6 +34,10 @@ class DemoDataTest < ActiveSupport::TestCase
     assert_equal "simplefin.invalid", URI(User.find_by!(email: DemoData::EMAIL).simplefin_connection.url).host
   end
 
+  test "seeding broadcasts nothing, on a first run or a re-run" do
+    2.times { assert_no_notifications("broadcast.action_cable") { seed_demo_data } }
+  end
+
   test "only the dates depend on the day it runs" do
     snapshots = [ "2026-03-01 00:30", "2026-03-31 23:30", "2028-02-29 12:00" ].map do |time|
       now = Time.zone.parse(time)

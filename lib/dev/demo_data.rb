@@ -43,9 +43,10 @@ class DemoData
   def self.seed(now: Time.current)
     raise Error, "Demo data is for development only, not #{Rails.env}." unless Rails.env.development?
 
-    # Broadcasting every row would only slow this down: nobody is watching a
-    # user who doesn't exist yet.
-    ApplicationRecord.suppressing_turbo_broadcasts do
+    # Every row would otherwise redraw its accounts for open pages, which this
+    # process can't reach in development anyway. Suppressed on Account itself,
+    # which sends them all: Turbo keeps the flag per class, not inherited.
+    Account.suppressing_turbo_broadcasts do
       ApplicationRecord.transaction do
         delete_demo_user
         new(now: now).build
