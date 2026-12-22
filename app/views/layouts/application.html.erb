@@ -72,6 +72,9 @@
             <%= render 'accounts/sidebar_nav' %>
           <% end %>
         </nav>
+        <% if authenticated? && (git_sha = running_git_sha) %>
+          <%= link_to git_sha.first(7), "https://github.com/kramerc/honeyledger/commit/#{git_sha}", class: "sidebar-version", title: "Running version", "aria-label": "Running version #{git_sha.first(7)}", target: "_blank", rel: "noopener" %>
+        <% end %>
       </aside>
       <div class="sidebar-resizer" data-action="mousedown->sidebar-resizer#startResize"></div>
 
