@@ -1,0 +1,20 @@
+<%# What one linked source reports, beside its badge and name: on its own line in
+    the account summary, or in its Positions heading when it has positions. %>
+<% sourceable = reported.sourceable %>
+<span title="<%= "As of #{reported.as_of.strftime("%Y-%m-%d %H:%M")}" if reported.as_of %>">
+  <% if reported.comparable? %>
+    reports <span class="account-summary__reported"><%= amount_to_currency(reported.balance_minor, account.currency) %></span>
+  <% else %>
+    reports <span class="account-summary__reported"><%= aggregator_balance(sourceable) %></span> <%= aggregator_currency(sourceable) %>
+  <% end %>
+</span>
+<% if (split = sourceable.cash_split) %>
+  <span class="account-summary__split">
+    (<%= amount_to_currency(split.cash_minor, split.currency) %> cash, <%= amount_to_currency(split.investments_minor, split.currency) %> investments)
+  </span>
+<% end %>
+<% if reported.comparable? && !reported.difference_minor.zero? %>
+  <span class="marker" title="The ledger balance differs from what this source reports. Pending or not-yet-imported transactions, excluded rows, or history before the opening balance can each cause this.">
+    (differs by <%= amount_to_currency(reported.difference_minor.abs, account.currency) %>)
+  </span>
+<% end %>
