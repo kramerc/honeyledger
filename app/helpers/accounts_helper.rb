@@ -1,4 +1,10 @@
 module AccountsHelper
+  # Queried from the sidebar partial itself, so it runs exactly when the layout
+  # renders. The request format can't predict that: "Accept: */*" gets HTML too.
+  def sidebar_accounts_by_kind
+    current_user.accounts.in_sidebar.includes(:currency).order(:kind, :name).group_by(&:kind)
+  end
+
   # One of a brokerage position's amounts, or a dash when the feed left it out.
   def position_amount(amount_minor, currency)
     return "—" if amount_minor.nil? || currency.nil?
