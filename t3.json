@@ -1,0 +1,28 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Set up worktree",
+      "command": "bin/worktree-setup",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
+      "name": "Dev server",
+      "command": "bin/dev",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Tests",
+      "command": "bin/rails test",
+      "icon": "test"
+    },
+    {
+      "name": "Lint",
+      "command": "bin/rubocop",
+      "icon": "lint"
+    }
+  ]
+}
