@@ -27,66 +27,55 @@ class CurrenciesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "application/json", response.media_type
   end
 
-  test "should get new" do
-    get new_currency_url
-    assert_response :success
-  end
-
-  test "should create currency" do
-    assert_difference("Currency.count") do
-      post currencies_url, params: { currency: { name: "British Pound", kind: "fiat", symbol: "£", code: "GBP", decimal_places: 2, active: true } }
-    end
-
-    assert_redirected_to currency_url(Currency.last)
-  end
-
   test "should show currency" do
     get currency_url(@currency)
     assert_response :success
   end
 
-  test "should get edit" do
-    get edit_currency_url(@currency)
+  test "should show currency as JSON" do
+    get currency_url(@currency, format: :json)
+
     assert_response :success
+    assert_equal @currency.code, response.parsed_body["code"]
   end
 
-  test "should update currency" do
-    patch currency_url(@currency), params: { currency: { name: @currency.name, kind: @currency.kind, symbol: @currency.symbol, code: @currency.code, decimal_places: @currency.decimal_places, active: @currency.active } }
-    assert_redirected_to currency_url(@currency)
+  test "has no new or edit page" do
+    get "/currencies/new"
+    assert_response :not_found
+
+    get "/currencies/#{@currency.id}/edit"
+    assert_response :not_found
   end
 
-  test "should not create currency with invalid params" do
-    assert_no_difference("Currency.count") do
-      post currencies_url, params: { currency: { name: "", kind: "fiat", symbol: "", code: "", decimal_places: nil, active: true } }
+  test "does not create a currency" do
+    [ "/currencies", "/currencies.json" ].each do |path|
+      assert_no_difference("Currency.count") do
+        post path, params: { currency: { name: "Test Currency", kind: "fiat", symbol: "TC", code: "TST", decimal_places: 2, active: true } }
+      end
+
+      assert_response :not_found
     end
-
-    assert_response :unprocessable_entity
   end
 
-  test "should not update currency with invalid params" do
-    original_code = @currency.code
+  test "does not update a currency" do
+    [ "/currencies/#{@currency.id}", "/currencies/#{@currency.id}.json" ].each do |path|
+      %i[ patch put ].each do |verb|
+        assert_no_changes -> { @currency.reload.attributes } do
+          public_send(verb, path, params: { currency: { name: "Renamed", decimal_places: 4 } })
+        end
 
-    patch currency_url(@currency), params: { currency: { code: "" } }
-
-    assert_response :unprocessable_entity
-    assert_equal original_code, @currency.reload.code
-  end
-
-  test "should destroy currency" do
-    # Create a currency that's not used by any accounts or transactions
-    unused_currency = Currency.create!(
-      name: "Test Currency",
-      kind: "fiat",
-      symbol: "TC",
-      code: "TST",
-      decimal_places: 2,
-      active: false
-    )
-
-    assert_difference("Currency.count", -1) do
-      delete currency_url(unused_currency)
+        assert_response :not_found
+      end
     end
+  end
 
-    assert_redirected_to currencies_url
+  test "does not delete a currency" do
+    # Unused, so no association would block the deletion.
+    unused_currency = Currency.create!(name: "Test Currency", kind: "fiat", symbol: "TC", code: "TST", decimal_places: 2)
+
+    [ "/currencies/#{unused_currency.id}", "/currencies/#{unused_currency.id}.json" ].each do |path|
+      assert_no_difference("Currency.count") { delete path }
+      assert_response :not_found
+    end
   end
 end
