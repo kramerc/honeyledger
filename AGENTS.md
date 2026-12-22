@@ -24,6 +24,7 @@ bin/setup                                        # Bootstrap project
                                                  # Local ENV goes in gitignored .env.<RAILS_ENV>[.local] / .env (dotenv; .dockerignore keeps them out of images).
                                                  # Read at Rails boot, so PORT and RAILS_ENV (read earlier by bin/ scripts) still come from the shell
 bin/rails db:create db:migrate                   # Set up database
+bin/rails demo:seed                              # Create or reset the demo user, demo@example.com / password123 (development only)
 bin/worktree-clean --drop                        # Drop test databases left by deleted worktrees
 bin/sweep-pr status [123]                        # Review-sweep state of a PR, current branch's by default (see "Review sweep")
 bin/triage list                                  # Open issues needing Priority, Size, or a matching Estimate on the board

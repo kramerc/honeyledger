@@ -78,6 +78,14 @@ bin/dev
 
 It listens on <http://localhost:3000>, or the next free port if that one is taken. Linked Git worktrees each get their own port, printed at startup, and their own databases. Sign up for an account in the app to get started.
 
+To look around with sample data instead, run:
+
+```
+bin/rails demo:seed
+```
+
+It creates a demo user, `demo@example.com` with the password `password123`, with about five months of made-up transactions and a brokerage account with positions. Running it again deletes that user, along with any changes made to it, and builds it afresh; other users are never touched. Only the dates follow the current day. It runs only in development. The demo's SimpleFIN connection is fake, so refreshing it always fails.
+
 Local environment variables can go in a `.env` or `.env.development` file, both of which Git ignores. `PORT` and `RAILS_ENV` are the exceptions: set those in the shell. Nothing is required, but Ethereum wallets are only offered once `EVM_EXPLORER_API_KEY` is set (see [Configuration](#configuration)).
 
 ## Tests and checks
