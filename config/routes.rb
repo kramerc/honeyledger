@@ -36,7 +36,7 @@ Rails.application.routes.draw do
     end
   end
   resources :categories
-  resources :currencies
+  resources :currencies, only: %i[ index show ]
   resources :transactions do
     member do
       post :unmerge
