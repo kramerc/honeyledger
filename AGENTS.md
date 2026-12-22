@@ -41,6 +41,13 @@ from — for review, merging, and anything that must see `main`.
 - **Codex:** `.codex/worktrees/<name>`, created with
   `git worktree add .codex/worktrees/<name> -b codex/<name>` from the primary
   checkout. See [.codex/README.md](.codex/README.md) for session setup.
+- **T3 Code (any provider):** start the thread in a new worktree; T3 creates it
+  under `~/.t3/worktrees/`, outside the repository, on its own branch. That
+  checkout is the session's worktree, so don't create another one from inside
+  the thread. `t3.json` holds the shared scripts, including the
+  `bin/worktree-setup` run that finishes before the agent starts. T3 uses them
+  only after they are imported once into the project's settings, so if a new
+  worktree has no `config/master.key` link, run `bin/worktree-setup` by hand.
 
 Choose a unique directory and branch for each session. Reuse the session's
 existing worktree when continuing its work; do not create nested worktrees.
@@ -64,7 +71,8 @@ Everything derives from the worktree's path, via `config/worktree_database.rb`:
   checkout, installs any
   gems the worktree's `Gemfile.lock` needs (a merged dependency bump may not
   be installed yet), and runs `db:prepare`. It is idempotent and a no-op in
-  the primary checkout.
+  the primary checkout. Overlapping runs in one worktree take turns through a
+  lock on `tmp/worktree-setup.lock`.
 - **Ports.** `bin/dev` picks a stable port per worktree (the primary checkout
   prefers 3000) and falls forward if it is taken. Set `PORT` to pin one.
 
