@@ -78,11 +78,7 @@ class Simplefin::RefreshJob < ApplicationJob
     def refresh_holdings(sf_account, holdings_data, refreshed_at)
       holdings_data = Array(holdings_data)
 
-      Simplefin::Account.transaction do
-        # Serializes overlapping refreshes of one account, whose prunes would
-        # otherwise delete each other's freshly saved holdings.
-        sf_account.lock!
-
+      sf_account.update_holdings_snapshot do
         holdings_data.each do |holding_data|
           holding = sf_account.holdings.find_or_initialize_by(remote_id: holding_data["id"].to_s)
           holding.symbol = holding_data["symbol"].to_s

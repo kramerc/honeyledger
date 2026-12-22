@@ -111,7 +111,7 @@ Used by `Transaction`, `Simplefin::Account`, `Simplefin::Transaction`, `Lunchflo
 
 ### Aggregator Integration Pattern
 
-SimpleFIN, Lunch Flow, and the `Blockchain::` wallet integration follow the same namespaced pattern: `Connection` → `Account` → `Transaction`, with a refresh job to sync from the API and a namespaced `ImportTransactionsJob` to create ledger transactions. Aggregator accounts link to ledger accounts through `account_sources`. Linking triggers `ImportTransactionsJob`, and refresh jobs automatically enqueue it for linked accounts after each successful account refresh. A unified `/integrations` page managed by `IntegrationsController` shows both connections and all aggregator accounts.
+SimpleFIN, Lunch Flow, and the `Blockchain::` wallet integration follow the same namespaced pattern: `Connection` → `Account` → `Transaction`, with a refresh job to sync from the API and a namespaced `ImportTransactionsJob` to create ledger transactions. Aggregator accounts link to ledger accounts through `account_sources`. The two bank aggregators' accounts also include `HoldsPositions`, which gives the account summary header their positions and the cash/investments split of the reported balance; refresh jobs write holdings inside its `update_holdings_snapshot`, which takes the row lock and refreshes that header when something it shows changed. Linking triggers `ImportTransactionsJob`, and refresh jobs automatically enqueue it for linked accounts after each successful account refresh. A unified `/integrations` page managed by `IntegrationsController` shows both connections and all aggregator accounts.
 
 ### SimpleFIN Integration
 

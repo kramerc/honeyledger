@@ -40,6 +40,17 @@ module AggregatorLinkable
     ledger_accounts.each(&:broadcast_summary_update)
   end
 
+  # Brokerage positions and the cash/investments split of the reported balance,
+  # for the account summary header. Overridden by HoldsPositions; a source
+  # that mirrors no holdings has neither.
+  def positions
+    []
+  end
+
+  def cash_split
+    nil
+  end
+
   # The name an imported ledger account starts with on the new-account form.
   def suggested_ledger_account_name
     name

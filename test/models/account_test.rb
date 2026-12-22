@@ -758,6 +758,13 @@ class AccountTest < ActiveSupport::TestCase
     assert_empty accounts(:asset_account).reported_balances
   end
 
+  test "sources_with_positions lists only the linked sources that have holdings" do
+    assert_equal [ simplefin_accounts(:linked_one) ], accounts(:linked_asset).sources_with_positions
+    assert_empty accounts(:lunchflow_linked_asset).sources_with_positions
+    assert_empty Account.new(virtual: true).sources_with_positions
+  end
+
+
   test "broadcast_summary_update replaces the account's summary header on its own stream" do
     account = accounts(:linked_asset)
 

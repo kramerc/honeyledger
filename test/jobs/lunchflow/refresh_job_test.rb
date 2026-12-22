@@ -542,6 +542,21 @@ class Lunchflow::RefreshJobTest < ActiveJob::TestCase
     assert_nil @lunchflow_connection.reload.error
   end
 
+  test "a holdings change alone broadcasts the linked account's summary header, once" do
+    refresh = lambda do |total_value|
+      holdings = { holdings: [ api_holding(symbol: "SFA", quantity: "1", value: "300") ], total_value: BigDecimal(total_value), currency: "USD" }
+      LunchflowClient.stub :new, stub_lunchflow_client(balance: "2500.00", holdings: holdings) do
+        Lunchflow::RefreshJob.perform_now(@lunchflow_connection.id)
+      end
+    end
+    stream = [ accounts(:lunchflow_linked_asset), :summary ]
+
+    assert_turbo_stream_broadcasts(stream, count: 1) { refresh.call("300") }
+    # The rows are recreated with new ids, but nothing shown differs.
+    assert_empty capture_turbo_stream_broadcasts(stream) { refresh.call("300") }
+    assert_turbo_stream_broadcasts(stream, count: 1) { refresh.call("301") }
+  end
+
   private
 
     # A client serving the linked_one fixture account (remote_id 101).

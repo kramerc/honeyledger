@@ -1,0 +1,48 @@
+<%# One linked source's brokerage positions, part of the account summary header. %>
+<section class="positions" id="<%= dom_id(source, :positions) %>" aria-labelledby="<%= dom_id(source, :positions_title) %>"
+         data-controller="fit-columns" data-fit-columns-full-class="positions__wrap--full" data-fit-columns-compact-class="positions__wrap--compact">
+  <h2 id="<%= dom_id(source, :positions_title) %>">Positions <span class="positions__source"><%= source.name %></span></h2>
+  <div class="data-table-wrap data-table-wrap--fit positions__wrap" data-fit-columns-target="wrapper">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th class="positions__optional">Name</th>
+          <th class="numeric positions__optional">Shares</th>
+          <th class="numeric">Market Value</th>
+          <th class="numeric positions__optional">Cost Basis</th>
+          <th class="numeric">Unrealized Gain</th>
+          <th class="positions__optional">Currency</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% source.positions.each do |holding| %>
+          <% currency = holding.ledger_currency %>
+          <% shares = position_shares(holding.shares) %>
+          <% cost_basis = position_amount(holding.cost_basis_minor, currency) %>
+          <% gain_minor = holding.unrealized_gain_minor %>
+          <tr>
+            <td class="positions__symbol">
+              <%= holding.symbol.presence || "—" %>
+              <%# The optional columns' values, shown only while those are hidden. %>
+              <div class="positions__detail positions__detail--name" title="<%= holding.name %>"><%= holding.name %></div>
+              <div class="positions__detail"><%= shares %> shares</div>
+            </td>
+            <td class="positions__name positions__optional" title="<%= holding.name %>"><%= holding.name %></td>
+            <td class="numeric positions__optional"><%= shares %></td>
+            <td class="numeric">
+              <%= position_amount(holding.market_value_minor, currency) %>
+              <div class="positions__detail"><%= holding.currency %></div>
+              <div class="positions__detail">Cost <%= cost_basis %></div>
+            </td>
+            <td class="numeric positions__optional"><%= cost_basis %></td>
+            <td class="<%= class_names("numeric", "positions__gain--positive": gain_minor&.positive?, "positions__gain--negative": gain_minor&.negative?) %>">
+              <%= position_amount(gain_minor, currency) %>
+            </td>
+            <td class="positions__optional"><%= holding.currency %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</section>
