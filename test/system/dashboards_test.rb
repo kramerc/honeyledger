@@ -6,6 +6,7 @@ class DashboardsTest < ApplicationSystemTestCase
   test "signed out, the home page offers login and sign-up" do
     visit root_path
 
+    assert_title "Honeyledger", exact: true
     assert_link "Login"
     assert_link "Sign up"
     assert_no_text "Needs attention"
@@ -23,6 +24,7 @@ class DashboardsTest < ApplicationSystemTestCase
     sign_in_as(user)
 
     assert_current_path dashboard_path
+    assert_title "Dashboard | Honeyledger", exact: true
     within("section", text: "Needs attention") do
       assert_selector ".dashboard__attention-item--error", text: "Lunch Flow: Invalid API key"
       click_link "Lunch Flow: Invalid API key"

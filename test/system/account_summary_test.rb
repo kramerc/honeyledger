@@ -21,7 +21,7 @@ class AccountSummaryTest < ApplicationSystemTestCase
       assert_link "Account details", href: account_path(account)
       assert_no_selector ".account-summary__sources"
     end
-    assert_title(/#{account.name}/)
+    assert_title "#{account.name} | Honeyledger", exact: true
   end
 
   test "a linked source shows its reported balance, with a marker only when it differs" do
