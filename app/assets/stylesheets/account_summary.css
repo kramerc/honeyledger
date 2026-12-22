@@ -125,10 +125,11 @@
 .positions h2 {
   margin: 0 0 6px;
   font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 
 .positions__source {
-  color: var(--bark-light);
+  color: var(--bark-medium);
   font-size: 0.875rem;
   font-weight: 400;
 }
@@ -150,7 +151,7 @@
 
 .positions__detail {
   display: none;
-  color: var(--bark-light);
+  color: var(--bark-medium);
   font-size: 0.8rem;
 }
 
@@ -166,8 +167,8 @@
   width: 100%;
 }
 
-/* Folded rows stay short: the header wraps to leave room for the name, which
-   keeps to one line. */
+/* The header wraps to leave room for the name, which wraps too: a touch
+   screen has no way to read the rest of a truncated one. */
 .positions__wrap--compact .data-table th {
   white-space: normal;
 }
@@ -176,9 +177,7 @@
   /* Asks for only 10ch when the columns are sized, then fills its column. */
   width: 10ch;
   min-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 767px) {

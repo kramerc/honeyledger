@@ -25,7 +25,7 @@
             <td class="positions__symbol">
               <%= holding.symbol.presence || "—" %>
               <%# The optional columns' values, shown only while those are hidden. %>
-              <div class="positions__detail positions__detail--name" title="<%= holding.name %>"><%= holding.name %></div>
+              <div class="positions__detail positions__detail--name"><%= holding.name %></div>
               <div class="positions__detail"><%= shares %> shares</div>
             </td>
             <td class="positions__name positions__optional" title="<%= holding.name %>"><%= holding.name %></td>

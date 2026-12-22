@@ -55,9 +55,17 @@ class Lunchflow::RefreshJob < ApplicationJob
       # An unchanged balance leaves the row untouched (save! skips a clean record).
       lf_account.balance_changed_at = refreshed_at if lf_account.balance_changed? || lf_account.balance_changed_at.nil?
 
-      lf_account.save!
+      lf_account.hold_summary_broadcasts do
+        lf_account.save!
+        refresh_transactions(client, lf_account)
+        refresh_holdings(client, lf_account)
+      end
 
-      api_transactions = client.transactions(api_account["id"])
+      Lunchflow::ImportTransactionsJob.perform_later(lunchflow_account_id: lf_account.id) if lf_account.linked?
+    end
+
+    def refresh_transactions(client, lf_account)
+      api_transactions = client.transactions(lf_account.remote_id)
       api_transactions.each do |api_txn|
         # Skip transactions with no ID (can't upsert without identifier)
         next if api_txn["id"].nil?
@@ -79,10 +87,6 @@ class Lunchflow::RefreshJob < ApplicationJob
         lf_transaction.synced_at = Time.current if lf_transaction.changed?
         lf_transaction.save!
       end
-
-      refresh_holdings(client, lf_account)
-
-      Lunchflow::ImportTransactionsJob.perform_later(lunchflow_account_id: lf_account.id) if lf_account.linked?
     end
 
     # Replaces the account's holdings snapshot. Lunch Flow's holdings carry no
@@ -105,9 +109,18 @@ class Lunchflow::RefreshJob < ApplicationJob
       lunchflow_account.update_holdings_snapshot do
         lunchflow_account.holdings.delete_all
         holding_attributes.each { |attributes| lunchflow_account.holdings.create!(attributes) }
-        lunchflow_account.update!(holdings_total_value: api_holdings.empty? ? nil : holdings_data[:total_value])
+        lunchflow_account.update!(holdings_total_value: holdings_total_value(lunchflow_account, holdings_data))
       end
     rescue LunchflowClient::Error => e
       Rails.logger.error("Lunchflow holdings refresh failed for account #{lunchflow_account.remote_id}: #{e.message}")
+    end
+
+    # The reported total, kept only when it is in the account's currency (or
+    # names none), since it is subtracted from the account's balance.
+    def holdings_total_value(lunchflow_account, holdings_data)
+      return if holdings_data[:holdings].empty?
+
+      total_currency = holdings_data[:currency]
+      holdings_data[:total_value] if total_currency.blank? || total_currency.casecmp?(lunchflow_account.currency.to_s)
     end
 end

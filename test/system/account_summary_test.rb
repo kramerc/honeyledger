@@ -132,7 +132,9 @@ class AccountSummaryTest < ApplicationSystemTestCase
     account = accounts(:lunchflow_linked_asset)
     visit account_transactions_path(account)
     assert_no_selector ".positions"
+    # Every stream, not just one: the layout's sidebar stream connects separately.
     assert_selector "turbo-cable-stream-source[connected]", visible: :all, minimum: 1
+    assert_no_selector "turbo-cable-stream-source:not([connected])", visible: :all
 
     lunchflow_account = lunchflow_accounts(:linked_one)
     lunchflow_account.update_holdings_snapshot do
@@ -146,6 +148,7 @@ class AccountSummaryTest < ApplicationSystemTestCase
     simplefin_accounts(:linked_one).holdings.create!(remote_id: "holding_2", symbol: "LONG", currency: "USD",
       name: "Sample Total International Stock Index Fund Institutional", shares: "1203.4567",
       market_value_minor: 12_020_000, cost_basis_minor: 12_525_000)
+    simplefin_accounts(:linked_one).update!(name: "L" * 100)
     page.driver.browser.manage.window.resize_to(390, 900)
     visit account_transactions_path(accounts(:linked_asset))
 
@@ -155,6 +158,10 @@ class AccountSummaryTest < ApplicationSystemTestCase
       assert_text "Cost $998.80"
       assert_text "$51.20"
     end
+    assert page.evaluate_script(<<~JS), "a folded fund name is cut off"
+      [...document.querySelectorAll(".positions__detail--name")].every((name) => name.scrollWidth <= name.clientWidth)
+    JS
+    assert_not page_scrolls_sideways?, "the page scrolls sideways"
     assert page.evaluate_script(<<~JS), "the positions table scrolls sideways"
       (() => { const wrap = document.querySelector(".positions__wrap"); return wrap.scrollWidth - wrap.clientWidth <= 1 })()
     JS
@@ -163,6 +170,10 @@ class AccountSummaryTest < ApplicationSystemTestCase
   end
 
   private
+
+    def page_scrolls_sideways?
+      page.evaluate_script("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+    end
 
     def dom_id(...)
       ActionView::RecordIdentifier.dom_id(...)

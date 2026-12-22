@@ -71,6 +71,25 @@ class HoldsPositionsTest < ActiveSupport::TestCase
     assert_nil wallet.cash_split
   end
 
+  test "hold_summary_broadcasts still broadcasts what was saved when the block raises" do
+    assert_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ], count: 1) do
+      assert_raises(RuntimeError) do
+        @simplefin_account.hold_summary_broadcasts do
+          @simplefin_account.update!(balance: "1300.00")
+          raise "holdings failed"
+        end
+      end
+    end
+  end
+
+  test "hold_summary_broadcasts sends nothing when nothing shown changed" do
+    streams = capture_turbo_stream_broadcasts([ accounts(:linked_asset), :summary ]) do
+      @simplefin_account.hold_summary_broadcasts { @simplefin_account.update!(last_seen_at: Time.current) }
+    end
+
+    assert_empty streams
+  end
+
   private
 
     def add_lunchflow_holding(market_value_minor:, name: "Sample Fund")

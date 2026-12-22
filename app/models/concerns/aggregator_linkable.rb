@@ -36,8 +36,26 @@ module AggregatorLinkable
       (has_attribute?(:balance_date) && saved_change_to_balance_date?)
   end
 
+  # While hold_summary_broadcasts runs, only notes that a broadcast is due.
   def broadcast_ledger_summaries
+    return @summary_broadcast_due = true if @holding_summary_broadcasts
+
     ledger_accounts.each(&:broadcast_summary_update)
+  end
+
+  # Sends the broadcasts due during the block as one, after it. A refresh saves
+  # the balance and the holdings separately, and a header drawn in between
+  # would split the new balance using the old holdings. Sent even when the
+  # block raises, since whatever was saved by then still shows.
+  def hold_summary_broadcasts
+    @holding_summary_broadcasts = true
+    yield
+  ensure
+    @holding_summary_broadcasts = false
+    if @summary_broadcast_due
+      @summary_broadcast_due = false
+      broadcast_ledger_summaries
+    end
   end
 
   # Brokerage positions and the cash/investments split of the reported balance,
