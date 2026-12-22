@@ -18,6 +18,15 @@ class CurrenciesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "should get index as JSON without loading the sidebar accounts" do
+    assert_no_queries_match(/FROM "accounts"/) do
+      get currencies_url(format: :json)
+    end
+
+    assert_response :success
+    assert_equal "application/json", response.media_type
+  end
+
   test "should get new" do
     get new_currency_url
     assert_response :success

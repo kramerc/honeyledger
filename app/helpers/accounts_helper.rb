@@ -1,4 +1,10 @@
 module AccountsHelper
+  # Queried from the sidebar partial itself, so it runs exactly when the layout
+  # renders. The request format can't predict that: "Accept: */*" gets HTML too.
+  def sidebar_accounts_by_kind
+    current_user.accounts.in_sidebar.includes(:currency).order(:kind, :name).group_by(&:kind)
+  end
+
   def account_sidebar_link(account, active_path: nil)
     target = account_transactions_path(account)
     is_active = prefix_active?(active_path, account_path(account))
