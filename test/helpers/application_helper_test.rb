@@ -41,6 +41,11 @@ class ApplicationHelperTest < ActionView::TestCase
     with_version_env(git_sha: "unknown", kamal_version: nil) { assert_nil running_git_sha }
   end
 
+  test "running_git_sha is nil when the value only starts like a commit" do
+    with_version_env(git_sha: "deadbeef-release", kamal_version: nil) { assert_nil running_git_sha }
+    with_version_env(git_sha: "a" * 41, kamal_version: nil) { assert_nil running_git_sha }
+  end
+
   # nav_link_to
 
   test "nav_link_to renders a link with the given name and url" do

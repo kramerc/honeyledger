@@ -1,9 +1,10 @@
 module ApplicationHelper
   # Commit the running image was built from: GIT_SHA is baked in by the Docker
   # workflow, KAMAL_VERSION is set by Kamal (with a suffix for uncommitted
-  # builds, dropped here). Nil where neither is set, such as in development.
+  # builds, dropped here). Nil when the value isn't a commit, or neither is set,
+  # such as in development.
   def running_git_sha
-    (ENV["GIT_SHA"].presence || ENV["KAMAL_VERSION"])&.slice(/\A\h{7,40}/)
+    (ENV["GIT_SHA"].presence || ENV["KAMAL_VERSION"])&.slice(/\A(\h{7,40})(_uncommitted_\h+)?\z/, 1)
   end
 
   def prefix_active?(current_path, target_path)
