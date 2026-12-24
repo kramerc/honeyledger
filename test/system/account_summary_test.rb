@@ -178,7 +178,7 @@ class AccountSummaryTest < ApplicationSystemTestCase
       name: "Sample Total International Stock Index Fund Institutional", shares: "1203.4567",
       market_value_minor: 12_020_000, cost_basis_minor: 12_525_000)
     simplefin_accounts(:linked_one).update!(name: "L" * 100)
-    page.driver.browser.manage.window.resize_to(390, 900)
+    resize_viewport(390, 900)
     visit account_transactions_path(accounts(:linked_asset))
 
     within(".positions") do
@@ -194,8 +194,6 @@ class AccountSummaryTest < ApplicationSystemTestCase
     assert page.evaluate_script(<<~JS), "the positions table scrolls sideways"
       (() => { const wrap = document.querySelector(".positions__wrap"); return wrap.scrollWidth - wrap.clientWidth <= 1 })()
     JS
-  ensure
-    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   private

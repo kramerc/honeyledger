@@ -38,6 +38,27 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     Capybara.server_port = ENV["CAPYBARA_SERVER_PORT"].to_i + worker if ENV["CAPYBARA_SERVER_PORT"]
   end
 
+  # Runs after a failure's screenshot is taken, so that still shows the
+  # viewport the test used.
+  teardown { reset_viewport }
+
+  # Gives the page a viewport of exactly this size until reset_viewport or the
+  # end of the test. Resizing the window can't do that everywhere: Chrome on
+  # macOS never makes one narrower than 500px and doesn't say so, which leaves
+  # a phone test running at the wrong width.
+  def resize_viewport(width, height)
+    @viewport_resized = true
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: width, height: height, deviceScaleFactor: 1, mobile: false)
+    assert_equal width, page.evaluate_script("window.innerWidth"), "the viewport did not take the requested width"
+  end
+
+  def reset_viewport
+    return unless @viewport_resized
+
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    @viewport_resized = false
+  end
+
   # Signs in by handing the browser the session cookie the login form would
   # have set, skipping the form round trip that most tests don't exercise.
   # Shares its name with the cookie-based SessionTestHelper#sign_in_as used by

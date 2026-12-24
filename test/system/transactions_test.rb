@@ -616,20 +616,18 @@ class TransactionsTest < ApplicationSystemTestCase
     assert_nil transaction.reload.cleared_at
   end
 
-  # Chrome holds back the Escape that closes a list, so this guards the
-  # behaviour rather than transactions--row#isOpenSelect specifically.
   test "Escape on an open account list closes the list before discarding the edit" do
     transaction = manual_transaction("List escape probe", 1500)
     visit transactions_path
+    draw_select_lists_in_page
 
     within_row(transaction) do
       click_cell "transaction[src_account_id]"
-      select = find(".edit select[name='transaction[src_account_id]']:focus")
-      assert evaluate_script("arguments[0].matches(':open')", select), "clicking From should open its list"
+      select = find(".edit select[name='transaction[src_account_id]']:open")
 
       select.send_keys(:escape)
+      assert_selector ".edit select[name='transaction[src_account_id]']:focus:not(:open)"
       assert_selector ".transaction.editing"
-      assert_not evaluate_script("arguments[0].matches(':open')", select)
 
       select.send_keys(:escape)
       assert_no_selector ".transaction.editing"
@@ -724,7 +722,7 @@ class TransactionsTest < ApplicationSystemTestCase
     transaction = manual_transaction("Phone read-only probe", 1500)
     cleared = manual_transaction("Phone cleared probe", 1600)
     cleared.update!(cleared: true)
-    page.driver.browser.manage.window.resize_to(390, 900)
+    resize_viewport(390, 900)
     visit transactions_path
 
     within_row(transaction) do
@@ -747,20 +745,16 @@ class TransactionsTest < ApplicationSystemTestCase
         assert_no_selector "button"
       end
     end
-  ensure
-    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "on a phone the new-transaction form opens from its button" do
-    page.driver.browser.manage.window.resize_to(390, 900)
+    resize_viewport(390, 900)
     visit transactions_path
 
     assert_no_field "transaction[description]", visible: true
     click_button "New transaction"
     assert_field "transaction[description]"
     assert_selector ".new-transaction-toggle[aria-expanded='true']"
-  ensure
-    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "a row's actions sit behind its kebab menu" do
@@ -843,13 +837,11 @@ class TransactionsTest < ApplicationSystemTestCase
       assert_equal({ "icon" => true, "word" => false }, form_action_display("a[title='Cancel']"))
     end
 
-    page.driver.browser.manage.window.resize_to(390, 900)
+    resize_viewport(390, 900)
     within_row(transaction) do
       assert_equal({ "icon" => false, "word" => true }, form_action_display("button[title='Save']"))
       assert_equal({ "icon" => false, "word" => true }, form_action_display("a[title='Cancel']"))
     end
-  ensure
-    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "the Actions column widens only while a row is being edited" do
@@ -1267,14 +1259,28 @@ class TransactionsTest < ApplicationSystemTestCase
     JS
   end
 
+  # Has Chrome draw select lists as part of the page instead of handing them to
+  # the operating system. Headless Chrome on macOS has nothing to show a native
+  # list with, so it closes one a moment after it opens. An in-page list stays
+  # open on every platform, and the Escape that closes it reaches the page, so
+  # transactions--row#isOpenSelect is exercised too; Chrome on Linux keeps that
+  # Escape to itself when the list is native.
+  def draw_select_lists_in_page
+    page.execute_script(<<~JS)
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync("select, ::picker(select) { appearance: base-select !important }")
+      document.adoptedStyleSheets.push(sheet)
+    JS
+  end
+
   # A viewport too short for the row's menu to fit below or above its
   # trigger, with the row scrolled to the middle of it.
   def with_short_viewport(transaction)
-    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 1400, height: 220, deviceScaleFactor: 1, mobile: false)
+    resize_viewport(1400, 220)
     page.execute_script("document.getElementById('#{ActionView::RecordIdentifier.dom_id(transaction)}').scrollIntoView({ block: 'center' })")
     yield
   ensure
-    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    reset_viewport
   end
 
   def assert_row_menu_in_viewport(transaction)
