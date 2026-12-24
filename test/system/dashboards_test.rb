@@ -128,7 +128,7 @@ class DashboardsTest < ApplicationSystemTestCase
     user.blockchain_connections.create!(chain: "bitcoin", name: "W" * 100,
       identifier: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4", refreshed_at: 5.days.ago)
     sign_in_as(user)
-    page.driver.browser.manage.window.resize_to(390, 900)
+    resize_viewport(390, 900)
 
     within(".dashboard__attention-item", text: "was last refreshed") do
       assert_button "Refresh now"
@@ -136,8 +136,6 @@ class DashboardsTest < ApplicationSystemTestCase
     assert page.evaluate_script(<<~JS), "Refresh now overflows the viewport"
       document.querySelector(".dashboard__attention-item .button").getBoundingClientRect().right <= document.documentElement.clientWidth
     JS
-  ensure
-    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "a user with nothing to fix sees that everything is in sync" do
@@ -167,11 +165,11 @@ class DashboardsTest < ApplicationSystemTestCase
     accounts(:liability_account).update_column(:balance_minor, -37_257_344)
     sign_in_as(user)
 
-    page.driver.browser.manage.window.resize_to(600, 900)
+    resize_viewport(600, 900)
     within(".dashboard__net-worth") { assert_text "Liabilities" }
     assert_not net_worth_overflows?
 
-    page.driver.browser.manage.window.resize_to(320, 900)
+    resize_viewport(320, 900)
     within(".dashboard__net-worth") do
       assert_text "BTC"
       assert_no_text "Liabilities"
@@ -179,10 +177,8 @@ class DashboardsTest < ApplicationSystemTestCase
     assert_not net_worth_overflows?
 
     # Widening again brings the breakdown back.
-    page.driver.browser.manage.window.resize_to(600, 900)
+    resize_viewport(600, 900)
     within(".dashboard__net-worth") { assert_text "Liabilities" }
-  ensure
-    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "on a phone a recent transaction shows its direction instead of From → To" do
@@ -190,7 +186,7 @@ class DashboardsTest < ApplicationSystemTestCase
     Transaction.create!(user: user, src_account: accounts(:asset_account), dest_account: accounts(:expense_account),
       description: "Sample Vendor purchase", amount_minor: 1_250, currency: currencies(:usd), transacted_at: Time.current)
     sign_in_as(user)
-    page.driver.browser.manage.window.resize_to(390, 900)
+    resize_viewport(390, 900)
 
     within(".dashboard__recent tr", text: "Sample Vendor purchase") do
       assert_selector ".dashboard__phone-type", text: "Withdrawal"
@@ -198,8 +194,6 @@ class DashboardsTest < ApplicationSystemTestCase
       assert_no_text "Asset Account → Expense Account"
       assert_no_selector "td.dashboard__type-column", visible: true
     end
-  ensure
-    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   private
