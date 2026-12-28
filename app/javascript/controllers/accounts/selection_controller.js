@@ -295,6 +295,9 @@ export default class extends Controller {
 
     this.cleanupConfirmationTarget.hidden = false
     this.hideBar()
+    // The header button replaces the selection an open Combine panel was filled from.
+    this.hideConfirmation()
+    this.updateSelectShownButton()
   }
 
   submitCleanup() {

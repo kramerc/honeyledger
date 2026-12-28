@@ -482,6 +482,20 @@ class AccountsTest < ApplicationSystemTestCase
     within(".selection-bar") { assert_text "2 accounts selected" }
   end
 
+  test "opening the cleanup confirmation closes the combine panel" do
+    Account.create!(user: @user, name: "Stale Vendor", kind: :expense, currency: currencies(:usd))
+
+    visit accounts_path
+    toggle_select(accounts(:expense_account))
+    toggle_select(accounts(:revenue_account))
+    within(".selection-bar") { click_button "Combine" }
+    assert_button "Combine accounts"
+    click_button "Clean up 1 empty account"
+
+    assert_text "will be permanently deleted"
+    assert_no_button "Combine accounts"
+  end
+
   test "canceling the cleanup confirmation keeps the empty accounts" do
     empty_expense = Account.create!(user: @user, name: "Stale Vendor", kind: :expense, currency: currencies(:usd))
     empty_revenue = Account.create!(user: @user, name: "Stale Income", kind: :revenue, currency: currencies(:usd))
