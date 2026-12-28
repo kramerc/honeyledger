@@ -1,0 +1,28 @@
+<%# A From or To field: type to filter, or browse the grouped list
+    (combobox_controller.js). The hidden select is what submits and what
+    transactions--form reads; the text field has no name, so the typed text
+    never does. IDs come from the record because several forms share a page. %>
+<% account_id = transaction.public_send(attribute) %>
+<% field_id = dom_id(transaction, "#{attribute}_picker") %>
+<%= form.label attribute, label, for: field_id %>
+<div class="combobox" data-controller="combobox">
+  <%= form.select attribute,
+    grouped_account_options_for_select(accounts, Account.kinds.keys, selected_key: account_id),
+    { include_blank: true },
+    id: dom_id(transaction, attribute), hidden: true,
+    data: select_data.merge(combobox_target: "select") %>
+  <%= tag.input type: "text", id: field_id, class: "combobox__input",
+    value: accounts.find { |account| account.id == account_id }&.name,
+    placeholder: "#{label}…",
+    role: "combobox", autocomplete: "off", autocapitalize: "none", spellcheck: "false",
+    aria: { autocomplete: "list", expanded: "false", controls: "#{field_id}_list" },
+    data: {
+      combobox_target: "input",
+      action: "mousedown->combobox#keepSelection click->combobox#open input->combobox#input keydown->combobox#navigate blur->combobox#blur"
+    } %>
+  <div class="combobox__popover" popover="manual" data-combobox-target="popover"
+       data-action="mousedown->combobox#keepFocus click->combobox#pick">
+    <div role="listbox" id="<%= field_id %>_list" aria-label="<%= label %> account" data-combobox-target="list"></div>
+    <div class="combobox__empty" role="status" data-combobox-target="empty"></div>
+  </div>
+</div>

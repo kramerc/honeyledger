@@ -12,9 +12,19 @@ export default class extends Controller {
   }
 
   connect() {
+    this.refresh()
+  }
+
+  refresh() {
     this.updateEnabledAccounts(false)
     this.updateCurrency()
     this.updateTypeFromSelectedAccounts()
+  }
+
+  // Cancel resets the form. The event comes just before the fields change
+  // back, so wait for them before working out what follows from the accounts.
+  refreshAfterReset() {
+    queueMicrotask(() => this.refresh())
   }
 
   clearError() {

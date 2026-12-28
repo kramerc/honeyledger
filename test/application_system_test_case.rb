@@ -59,6 +59,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     @viewport_resized = false
   end
 
+  # Chooses an account in a transaction form's From or To field the way a user
+  # does: open it, type the name, click the match.
+  def pick_account(name, from:)
+    field = find_field(from, exact: true)
+    field.click
+    field.send_keys(name)
+    find("[role=option]", text: name, exact_text: true).click
+    assert_field from, with: name, exact: true
+  end
+
   # Signs in by handing the browser the session cookie the login form would
   # have set, skipping the form round trip that most tests don't exercise.
   # Shares its name with the cookie-based SessionTestHelper#sign_in_as used by
