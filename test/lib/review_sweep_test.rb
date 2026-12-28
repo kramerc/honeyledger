@@ -306,6 +306,14 @@ class ReviewSweepTest < ActiveSupport::TestCase
     assert_includes ReviewSweep.format_status(older_only, {}), "Codex: no review for #{HEAD[0, 7]} (last reviewed #{OLD_HEAD[0, 7]})"
   end
 
+  test "status points a failing scan_ruby at its own fix PR" do
+    failing = pull_request.merge("statusCheckRollup" => [
+      { "__typename" => "CheckRun", "name" => "scan_ruby", "status" => "COMPLETED", "conclusion" => "FAILURE" }
+    ])
+    status = ReviewSweep.format_status(ReviewSweep.assemble(failing, [], [], [], now: NOW), {})
+    assert_includes status, "CI: failing (scan_ruby)\n#{ReviewSweep::SCAN_RUBY_HINT}\n"
+  end
+
   test "status and ledger text describe pending, dropped, failing, and unreviewed states" do
     stalled = pull_request.merge(
       "reviewRequests" => [ { "__typename" => "Bot", "login" => "copilot-pull-request-reviewer" } ],
@@ -320,6 +328,7 @@ class ReviewSweepTest < ActiveSupport::TestCase
 
     status = ReviewSweep.format_status(state, ledger)
     assert_includes status, "CI: failing (test)"
+    assert_not_includes status, ReviewSweep::SCAN_RUBY_HINT
     assert_includes status, "Copilot: review pending for #{HEAD[0, 7]}"
     assert_includes status, "Codex: request 901 looks dropped (20 min, no output)"
     assert_includes status, "Stop conditions: not met — no Copilot review on this PR yet; CI failing: test; fix delta not verified"

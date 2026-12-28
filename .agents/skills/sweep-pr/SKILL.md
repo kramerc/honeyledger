@@ -33,13 +33,15 @@ bin/rails test
 bin/rails test:system
 bin/rubocop
 bin/brakeman --no-pager
-bin/bundler-audit
+bin/bundler-audit check --update
 bin/importmap audit
 ```
 
 **Markdown-only changes skip the gates.** When every file the PR changes is Markdown (`git diff --name-only --no-renames origin/main...HEAD` lists nothing but `*.md`; `--no-renames` keeps a file renamed to `.md` from hiding its old, non-Markdown path), the tests and scans cannot be affected, so go straight to `gh pr ready N`. Any other file in the diff (views, stylesheets, Ruby, JavaScript, config, a skill's script) means running all six. GitHub CI still runs on the PR either way.
 
 When green and the PR is still a draft: `gh pr ready N`. That alone triggers Copilot and Codex, so it *is* round one — do not also request.
+
+**A failing `scan_ruby`** (Brakeman or bundler-audit, locally or on GitHub, at any step of the sweep) follows "Failing scan_ruby" in `AGENTS.md`: unless this PR caused it, start the fix in its own PR now and carry on with the sweep. It does not hold up `gh pr ready N` or the review rounds, only the final stop condition.
 
 ## 3. One concurrent request
 
@@ -103,6 +105,7 @@ Suppressed findings have no thread; the ledger row is their adjudication. Never 
 Final `bin/sweep-pr ledger N --write …`, then `bin/sweep-pr status N`.
 
 - **Stop** when it reports the stop conditions met: every finding terminal, CI green on the head, delta verified clean at the head, or no delta because the head is the one the bots reviewed.
+- **Only `scan_ruby` is failing, and not because of this PR**: do not start round two for it. Report the PR that carries the fix. Once that is merged, run `git fetch origin main`, merge `origin/main` into this branch, push, verify the delta (step 8), and run `status` again.
 - **Round two, once**: if not met, fewer than two rounds have run, and round one produced at least one accepted finding, go back to step 3. Never a third round.
 - **Otherwise** list what remains for the user to adjudicate and stop. Anything a bot surfaces after the limit — a manual re-review, a late comment — is handled the same way: adjudicate in the ledger with the user, do not restart the loop.
 
