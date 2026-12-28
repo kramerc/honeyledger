@@ -21,8 +21,7 @@ class AccountsController < ApplicationController
 
         # Tally non-opening-balance transactions touching each account. The key set drives
         # delete-gating (any account that still has a transaction can't be destroyed via
-        # restrict_with_error), and the per-account count seeds the default "keep this one"
-        # choice when merging duplicates.
+        # restrict_with_error), and the per-account count feeds the combine panel's summary.
         account_ids = @accounts.map(&:id)
         @transaction_counts = Hash.new(0)
         unless account_ids.empty?
@@ -132,18 +131,25 @@ class AccountsController < ApplicationController
     end
   end
 
-  # POST /accounts/merge
-  # Folds the selected expense/revenue accounts into the chosen target, then redirects back
-  # (Turbo Drive re-renders the whole index, reflecting the removed rows and new balance).
-  def merge
-    accounts = current_user.accounts.where(id: Array(params[:account_ids]))
-    target = accounts.find { |account| account.id.to_s == params[:target_account_id].to_s }
-    service = Account::Merge.new(target: target, sources: accounts, user: current_user)
+  # POST /accounts/combine
+  # Folds the selected expense/revenue accounts together under one name, then redirects back
+  # (Turbo Drive re-renders the whole index, reflecting the removed rows and new balances).
+  # A failure is shown inside the open panel, so the selection isn't lost.
+  def combine
+    accounts = current_user.accounts.real.includes(:currency).where(id: Array(params[:account_ids])).to_a
+    service = Account::Combine.new(
+      accounts: accounts, name: params[:name], money_in: params[:money_in],
+      import_text: params[:import_text], user: current_user
+    )
 
-    if target && service.call
-      redirect_to accounts_path, notice: "Accounts merged into #{target.name}.", status: :see_other
+    if service.call
+      redirect_to accounts_path, notice: "#{accounts.size} accounts combined into #{params[:name].strip}.", status: :see_other
     else
-      redirect_to accounts_path, alert: service.errors.first || "Pick a target account to keep.", status: :see_other
+      @combine_errors = service.errors
+      respond_to do |format|
+        format.turbo_stream { render :combine_error, status: :unprocessable_entity }
+        format.html { redirect_to accounts_path, alert: @combine_errors.first, status: :see_other }
+      end
     end
   end
 

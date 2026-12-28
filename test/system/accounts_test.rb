@@ -272,59 +272,145 @@ class AccountsTest < ApplicationSystemTestCase
     assert_link "Go to Integrations"
   end
 
-  test "merging two expense accounts folds one into the kept account" do
-    keeper = accounts(:expense_account) # has fixture transaction one ($50.00)
-    keeper.reset_balance
-    duplicate = Account.create!(user: @user, name: "Duplicate Expense", kind: :expense, currency: currencies(:usd))
-    Transaction.create!(
-      user: @user, src_account: accounts(:asset_account), dest_account: duplicate,
-      amount_minor: 2500, currency: currencies(:usd), transacted_at: 1.day.ago
-    )
+  test "filtering, selecting all shown, and combining both kinds as income" do
+    lunch, pizza = create_party_accounts
+    adjustment = Account.create!(user: @user, name: "ADJUSTMENT SAMPLE PERS", kind: :revenue, currency: currencies(:usd))
 
     visit accounts_path
+    within("main") { assert_no_button "Select all" }
 
-    toggle_select(keeper)
-    toggle_select(duplicate)
+    fill_in "Filter accounts", with: "person sample"
+    assert_no_selector row_for(accounts(:expense_account))
+    assert_no_selector row_for(adjustment)
+    within("main") { assert_no_selector "h2", text: "Assets" }
+    click_button "Select all 2 shown"
+    assert_button "Deselect all 2 shown"
 
-    within ".selection-bar" do
-      assert_text "2 accounts selected"
-      click_button "Merge"
-    end
-
-    find("input[name='target_account_id'][value='#{keeper.id}']").click
-    click_button "Confirm merge"
-
-    assert_text "Accounts merged into Expense Account."
-    assert_no_selector row_for(duplicate)
-    within row_for(keeper) do
-      assert_text "$75.00" # $50.00 (fixture) + $25.00 (moved)
-    end
-  end
-
-  test "the merge confirmation shows each account's transaction count" do
-    keeper = accounts(:expense_account) # has fixture transaction one => 1 transaction
-    duplicate = Account.create!(user: @user, name: "Duplicate Expense", kind: :expense, currency: currencies(:usd))
-    2.times do |index|
-      Transaction.create!(
-        user: @user, src_account: accounts(:asset_account), dest_account: duplicate,
-        amount_minor: 100 * (index + 1), currency: currencies(:usd), transacted_at: 1.day.ago
-      )
-    end
-
-    visit accounts_path
-    toggle_select(keeper)
-    toggle_select(duplicate)
-    within(".selection-bar") { click_button "Merge" }
+    # The selection outlives the filter.
+    fill_in "Filter accounts", with: "adjustment"
+    within(".selection-bar") { assert_text "2 accounts selected, 2 hidden by the filter" }
+    toggle_select(adjustment)
+    within(".selection-bar") { click_button "Combine" }
 
     within ".selection-confirmation" do
-      assert_text "Expense Account"
-      assert_text "1 transaction"
-      assert_text "Duplicate Expense"
-      assert_text "2 transactions"
+      assert_text "3 accounts selected, 2 hidden by the filter"
+      assert_field "Name", with: "Sample Person Mobile Payment"
+      assert_checked_field "Keep as income"
+      assert_field "Use for future imports", disabled: true
+      assert_text "3 accounts become 2, with 2 transactions."
+      fill_in "Name", with: "Sample Person"
+      click_button "Combine accounts"
+    end
+
+    assert_text "3 accounts combined into Sample Person."
+    assert_field "Filter accounts", with: ""
+    within("main") { assert_link "Sample Person", exact: true, count: 2 }
+    assert_equal %w[ expense revenue ], @user.accounts.where(name: "Sample Person").order(:kind).pluck(:kind)
+    assert_not Account.exists?(adjustment.id)
+    assert_equal [ lunch.id, pizza.id ], @user.accounts.where(name: "Sample Person").order(:kind).pluck(:id)
+  end
+
+  test "combining as refunds adds an import rule" do
+    lunch, pizza = create_party_accounts
+
+    visit accounts_path
+    toggle_select(lunch)
+    toggle_select(pizza)
+    within(".selection-bar") { click_button "Combine" }
+
+    within ".selection-confirmation" do
+      choose "Treat as refunds"
+      assert_text "2 accounts become 1, with 2 transactions."
+      assert_checked_field "Use for future imports"
+      fill_in "Name", with: "Sample Person"
+      assert_field "When the description contains", with: "Sample Person"
+      click_button "Combine accounts"
+    end
+
+    assert_text "2 accounts combined into Sample Person."
+    assert_no_selector row_for(pizza)
+    within(row_for(lunch)) { assert_text "$18.00" } # $25.00 paid - $7.00 back
+    assert_equal lunch, @user.import_rules.find_by!(match_pattern: "Sample Person").account
+  end
+
+  test "a refused combine keeps the panel and selection" do
+    lunch, pizza = create_party_accounts
+
+    visit accounts_path
+    toggle_select(lunch)
+    toggle_select(pizza)
+    within(".selection-bar") { click_button "Combine" }
+
+    within ".selection-confirmation" do
+      fill_in "Name", with: "Expense Account"
+      click_button "Combine accounts"
+      assert_text "Another expense account is already named “Expense Account”."
+
+      fill_in "Name", with: "Sample Person"
+      click_button "Combine accounts"
+    end
+    assert_text "2 accounts combined into Sample Person."
+  end
+
+  test "the combine panel follows the selection behind it" do
+    lunch, pizza = create_party_accounts
+
+    visit accounts_path
+    toggle_select(lunch)
+    toggle_select(accounts(:expense_account))
+    within(".selection-bar") { click_button "Combine" }
+    within ".selection-confirmation" do
+      assert_no_text "Money in"
+      assert_unchecked_field "Use for future imports"
+      assert_text "New money in will count as a refund"
+    end
+
+    toggle_behind_panel(pizza)
+    within(".selection-confirmation") { assert_text "Money in" }
+
+    toggle_behind_panel(pizza)
+    toggle_behind_panel(lunch)
+    assert_no_selector ".selection-confirmation"
+    within(".selection-bar") { assert_text "Select two or more accounts to combine" }
+  end
+
+  test "accounts in different currencies can't be combined" do
+    euro = Account.create!(user: @user, name: "Sample Vendor", kind: :expense, currency: currencies(:eur))
+
+    visit accounts_path
+    toggle_select(euro)
+    toggle_select(accounts(:expense_account))
+
+    within ".selection-bar" do
+      assert_text "Selected accounts must use the same currency"
+      assert_button "Combine", disabled: true
     end
   end
 
-  test "restoring a checked selection on reconnect shows the merge bar" do
+  test "the filter says when nothing matches" do
+    visit accounts_path
+    fill_in "Filter accounts", with: "nothing like this"
+
+    assert_text "No matching accounts"
+    assert_no_selector ".accounts-group"
+  end
+
+  test "an expense account's edit page leads to similar accounts" do
+    lunch, pizza = create_party_accounts
+
+    visit edit_account_path(lunch)
+    click_link "Combine with similar accounts"
+
+    assert_field "Filter accounts", with: "Sample Person"
+    assert_selector row_for(lunch)
+    assert_selector row_for(pizza)
+    assert_no_selector row_for(accounts(:expense_account))
+
+    visit edit_account_path(accounts(:asset_account))
+    assert_no_link "Combine with similar accounts"
+  end
+
+  test "restoring a checked selection on reconnect shows the selection bar" do
     keeper = accounts(:expense_account)
     duplicate = Account.create!(user: @user, name: "Duplicate Expense", kind: :expense, currency: currencies(:usd))
 
@@ -336,10 +422,10 @@ class AccountsTest < ApplicationSystemTestCase
     page.execute_script(<<~JS, keeper.id, duplicate.id)
       document.querySelector("input.selection-checkbox[data-account-id='" + arguments[0] + "']").checked = true
       document.querySelector("input.selection-checkbox[data-account-id='" + arguments[1] + "']").checked = true
-      window.__mergeWrapper = document.querySelector("[data-controller='accounts--selection']")
-      window.__mergeWrapper.removeAttribute("data-controller")
+      window.__selectionWrapper = document.querySelector("[data-controller='accounts--selection']")
+      window.__selectionWrapper.removeAttribute("data-controller")
     JS
-    page.execute_script("window.__mergeWrapper.setAttribute('data-controller', 'accounts--selection')")
+    page.execute_script("window.__selectionWrapper.setAttribute('data-controller', 'accounts--selection')")
 
     within ".selection-bar" do
       assert_text "2 accounts selected"
@@ -449,11 +535,24 @@ class AccountsTest < ApplicationSystemTestCase
 
   private
 
+  def create_party_accounts
+    lunch = Account.create!(user: @user, name: "Sample Person Mobile Payment 🍔", kind: :expense, currency: currencies(:usd))
+    pizza = Account.create!(user: @user, name: "Sample Person Mobile Payment 🍕", kind: :revenue, currency: currencies(:usd))
+    Transaction.create!(user: @user, src_account: accounts(:asset_account), dest_account: lunch, amount_minor: 2500, currency: currencies(:usd), transacted_at: 1.day.ago)
+    Transaction.create!(user: @user, src_account: pizza, dest_account: accounts(:asset_account), amount_minor: 700, currency: currencies(:usd), transacted_at: 1.day.ago)
+    [ lunch, pizza ]
+  end
+
   def row_for(account)
     "##{ActionView::RecordIdentifier.dom_id(account)}"
   end
 
   def toggle_select(account)
     find("input.selection-checkbox[data-account-id='#{account.id}']").click
+  end
+
+  # The open panel can cover the row in the test window, which a real click refuses.
+  def toggle_behind_panel(account)
+    page.execute_script("arguments[0].click()", find("input.selection-checkbox[data-account-id='#{account.id}']"))
   end
 end

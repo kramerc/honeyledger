@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { normalizeSearchText } from "search_text"
 
 // A type-to-filter picker in front of a <select> (transactions/_account_picker).
 //
@@ -196,14 +197,14 @@ export default class extends Controller {
     if (option.disabled) item.setAttribute("aria-disabled", "true")
     item.dataset.value = option.value
     item.textContent = option.text
-    item.searchText = this.normalize(option.text)
+    item.searchText = normalizeSearchText(option.text)
     this.items.push(item)
     return item
   }
 
   // Every word typed must appear somewhere in the name, in any order.
   filter(text) {
-    const query = this.normalize(text)
+    const query = normalizeSearchText(text)
     const words = query.split(" ")
     for (const item of this.items) {
       item.hidden = !words.every((word) => item.searchText.includes(word))
@@ -297,17 +298,12 @@ export default class extends Controller {
     window.visualViewport?.removeEventListener("resize", this.place)
   }
 
-  // Case, accents, and repeated spaces don't matter when matching.
-  normalize(text) {
-    return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim().replace(/\s+/g, " ")
-  }
-
   get isOpen() {
     return this.popoverTarget.matches(":popover-open")
   }
 
   get query() {
-    return this.normalize(this.inputTarget.value)
+    return normalizeSearchText(this.inputTarget.value)
   }
 
   get selectedOption() {

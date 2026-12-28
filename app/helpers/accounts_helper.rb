@@ -5,6 +5,13 @@ module AccountsHelper
     current_user.accounts.in_sidebar.includes(:currency).order(:kind, :name).group_by(&:kind)
   end
 
+  # The accounts list filter that finds a party's other accounts. Imports put a memo or
+  # reference at the end of the name, so only its first two words are likely shared.
+  # name_was, because a rejected rename leaves the typed name on the account.
+  def similar_accounts_filter(account)
+    account.name_was.split.first(2).join(" ")
+  end
+
   # One of a brokerage position's amounts, or a dash when the feed left it out.
   def position_amount(amount_minor, currency)
     return "—" if amount_minor.nil? || currency.nil?

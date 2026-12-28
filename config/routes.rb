@@ -15,7 +15,7 @@ Rails.application.routes.draw do
 
   resources :accounts do
     collection do
-      post :merge
+      post :combine
       delete :cleanup_empty
     end
     resources :transactions, only: %i[ index ]

@@ -8,5 +8,8 @@
 
 <div>
   <%= link_to "Show this account", @account %> |
+  <% if @account.real? && @account.income_expense? %>
+    <%= link_to "Combine with similar accounts", accounts_path(filter: similar_accounts_filter(@account)) %> |
+  <% end %>
   <%= link_to "Back to accounts", accounts_path %>
 </div>

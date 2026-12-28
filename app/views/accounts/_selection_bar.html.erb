@@ -1,14 +1,14 @@
-<%# Merge action bar — appears when one or more expense/revenue accounts are checked. Merge
-    enables only when two or more accounts of the same kind and currency are selected. %>
+<%# Action bar — appears when one or more expense/revenue accounts are checked. Combine
+    enables only when two or more accounts in one currency are selected. %>
 <div class="selection-bar" data-accounts--selection-target="bar" hidden>
   <span class="selection-bar__count" data-accounts--selection-target="count"></span>
   <span class="selection-bar__message" data-accounts--selection-target="message"></span>
 
   <button type="button" class="button button--primary"
-          data-accounts--selection-target="mergeButton"
+          data-accounts--selection-target="combineButton"
           data-action="accounts--selection#showConfirmation"
           disabled>
-    Merge
+    Combine
   </button>
 
   <%# Delete is revealed only when every checked account is empty (see updateBar). %>
@@ -25,39 +25,75 @@
   </button>
 </div>
 
-<%# Merge confirmation panel — pick which account to keep. The controller fills the target
-    radio list and injects the account_ids[] hidden inputs before this form is submitted. %>
+<%# Combine panel. The controller fills the name, the import text, and the summary, and
+    injects the account_ids[] hidden inputs. %>
 <div class="selection-confirmation" data-accounts--selection-target="confirmation" hidden>
   <div class="selection-confirmation__content">
-    <h3>Merge accounts</h3>
-    <p class="selection-confirmation__preview"></p>
+    <h3>Combine accounts</h3>
+    <p class="selection-confirmation__preview" data-accounts--selection-target="selectionSummary"></p>
 
-    <%= form_with url: merge_accounts_path, method: :post,
-          data: { action: "turbo:submit-end->accounts--selection#cancel" } do %>
-      <div class="selection-confirmation__keep">
-        <span class="selection-confirmation__label">Keep this account</span>
-        <div class="selection-confirmation__targets" data-accounts--selection-target="targetList"></div>
+    <%= form_with url: combine_accounts_path, method: :post,
+          data: { accounts__selection_target: "combineForm",
+                  action: "turbo:submit-end->accounts--selection#combined" } do %>
+      <div id="combine_errors"></div>
+
+      <div class="selection-confirmation__field">
+        <label for="combine_name">Name</label>
+        <input type="text" name="name" id="combine_name" required autocomplete="off"
+               data-accounts--selection-target="name"
+               data-action="input->accounts--selection#editName">
       </div>
 
-      <%# Cloned once per selected account by accounts--selection#showConfirmation. The hidden
-          account_ids[] input rides along inside each label so the whole selection posts. %>
-      <template data-accounts--selection-target="targetTemplate">
-        <label class="selection-confirmation__target">
-          <input type="radio" name="target_account_id">
-          <span class="selection-confirmation__target-name"></span>
-          <span class="selection-confirmation__target-count"></span>
-          <input type="hidden" name="account_ids[]">
-        </label>
-      </template>
+      <fieldset class="selection-confirmation__fieldset" data-accounts--selection-target="moneyIn">
+        <legend class="selection-confirmation__label">Money in</legend>
+        <div class="selection-confirmation__options">
+          <label class="selection-confirmation__option">
+            <input type="radio" name="money_in" value="income" checked
+                   data-action="accounts--selection#changeMoneyIn">
+            <span class="selection-confirmation__option-body">
+              <span class="selection-confirmation__option-title">Keep as income</span>
+              <span class="selection-confirmation__option-detail">One expense and one revenue account, both with this name</span>
+            </span>
+          </label>
+          <label class="selection-confirmation__option">
+            <input type="radio" name="money_in" value="refund"
+                   data-action="accounts--selection#changeMoneyIn">
+            <span class="selection-confirmation__option-body">
+              <span class="selection-confirmation__option-title">Treat as refunds</span>
+              <span class="selection-confirmation__option-detail">One expense account; money in reduces what you spent</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
 
-      <p class="selection-confirmation__note">
-        Transactions and import rules from the other accounts move to the kept account, and the
-        others are deleted. Already-imported transactions stay merged; a new import whose
-        description exactly matches a removed account's name may recreate it.
+      <div class="selection-confirmation__field-group">
+        <label class="selection-confirmation__option">
+          <input type="checkbox"
+                 data-accounts--selection-target="futureImports"
+                 data-action="accounts--selection#refreshConfirmation">
+          <span class="selection-confirmation__option-body">
+            <span class="selection-confirmation__option-title">Use for future imports</span>
+            <span class="selection-confirmation__option-detail" id="combine_import_note"
+                  data-accounts--selection-target="futureImportsNote"></span>
+          </span>
+        </label>
+        <div class="selection-confirmation__field selection-confirmation__field--nested" hidden
+             data-accounts--selection-target="importTextField">
+          <label for="combine_import_text">When the description contains</label>
+          <input type="text" name="import_text" id="combine_import_text" required disabled autocomplete="off"
+                 aria-describedby="combine_import_note"
+                 data-accounts--selection-target="importText"
+                 data-action="input->accounts--selection#editImportText">
+        </div>
+      </div>
+
+      <p class="selection-confirmation__outcome" aria-live="polite">
+        <strong data-accounts--selection-target="outcome"></strong>
+        <span data-accounts--selection-target="outcomeDetail"></span>
       </p>
 
       <div class="selection-confirmation__actions">
-        <button type="submit" class="button button--primary">Confirm merge</button>
+        <button type="submit" class="button button--primary">Combine accounts</button>
         <button type="button" class="button"
                 data-action="accounts--selection#cancel">Cancel</button>
       </div>

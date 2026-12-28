@@ -147,6 +147,16 @@ class Account::MergeTest < ActiveSupport::TestCase
     assert Account.exists?(revenue.id)
   end
 
+  test "folds revenue into an expense account only when asked, and never the reverse" do
+    revenue = Account.create!(user: @user, name: "Mixed Kind", kind: :revenue, currency: @currency)
+
+    reverse = Account::Merge.new(target: revenue, sources: [ @source ], user: @user, revenue_into_expense: true)
+    assert_not reverse.call
+
+    assert Account::Merge.new(target: @target, sources: [ revenue ], user: @user, revenue_into_expense: true).call
+    assert_not Account.exists?(revenue.id)
+  end
+
   test "rejects balance-sheet accounts" do
     service = Account::Merge.new(target: @bank, sources: [ @bank_b ], user: @user)
 
