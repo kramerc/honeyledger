@@ -211,7 +211,10 @@ export default class extends Controller {
 
     this.popoverTarget.scrollTop = 0
     this.place()
-    this.highlight(query === "" ? this.currentItem : this.bestMatch(query))
+    // An emptied field highlights nothing, so Enter and Tab clear the choice
+    // (settle) instead of picking the current account again.
+    if (query !== "") this.highlight(this.bestMatch(query))
+    else this.highlight(this.typed ? null : this.currentItem)
   }
 
   // The list keeps its grouped order, so the likeliest match may not be first.

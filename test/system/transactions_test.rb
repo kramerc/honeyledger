@@ -737,6 +737,26 @@ class TransactionsTest < ApplicationSystemTestCase
     end
   end
 
+  test "emptying an account field and pressing Tab or Enter clears it" do
+    visit transactions_path
+
+    within("#new_transaction") do
+      select = find("select[name='transaction[src_account_id]']", visible: :all)
+
+      [ :tab, :enter ].each do |key|
+        pick_account accounts(:asset_account).name, from: "From"
+        field = find_field("From", exact: true)
+        field.click
+        field.send_keys(:backspace)
+        assert_no_selector ".combobox__option--active"
+        field.send_keys(key)
+
+        assert_field "From", with: "", exact: true
+        assert_equal "", select.value
+      end
+    end
+  end
+
   test "Cancel restores the accounts and what follows from them" do
     transaction = manual_transaction("Account cancel probe", 1500)
     visit transactions_path
