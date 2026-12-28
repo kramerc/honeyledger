@@ -18,6 +18,7 @@ module ReviewSweep
   CODEX_SUMMARY_MARKER = "<!-- codex-pull-request-review-summary -->"
   LEDGER_MARKER = "<!-- sweep-ledger -->"
   MAX_ROUNDS = 2
+  SCAN_RUBY_HINT = "scan_ruby: unless this PR caused it, start the fix in its own PR now (AGENTS.md, \"Failing scan_ruby\")"
   REQUEST_TIMEOUT = 15 * 60
   STATUSES = %w[open accepted fixed rejected duplicate deferred].freeze
   TERMINAL_STATUSES = %w[fixed rejected duplicate deferred].freeze
@@ -435,6 +436,7 @@ module ReviewSweep
     else "no checks reported"
     end
     lines << "CI: #{ci_text}"
+    lines << SCAN_RUBY_HINT if ci["failing"].include?("scan_ruby")
     copilot_text = if copilot["done_for_head"]
       "reviewed #{state["head7"]}: #{copilot["headline"]} (#{copilot["inline"]} inline, #{copilot["suppressed"]} suppressed)#{", re-review pending" if copilot["pending"]}"
     elsif copilot["pending"] then "review pending for #{state["head7"]}"
