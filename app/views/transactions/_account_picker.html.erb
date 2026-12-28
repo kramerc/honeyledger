@@ -1,18 +1,21 @@
 <%# A From or To field: type to filter, or browse the grouped list
     (combobox_controller.js). The hidden select is what submits and what
     transactions--form reads; the text field has no name, so the typed text
-    never does. IDs come from the record because several forms share a page. %>
-<% account_id = transaction.public_send(attribute) %>
+    never does. People and merchants are listed once each; the form's Type picks
+    between their expense and revenue account. IDs come from the record because several forms share a page. %>
+<% account = transaction.public_send(attribute.to_s.delete_suffix("_id")) %>
+<%# A rejected save can still hold another user's account; never show its name. %>
+<% account = nil unless account&.accessible_by?(current_user) %>
 <% field_id = dom_id(transaction, "#{attribute}_picker") %>
 <%= form.label attribute, label, for: field_id %>
 <div class="combobox" data-controller="combobox">
   <%= form.select attribute,
-    grouped_account_options_for_select(accounts, Account.kinds.keys, selected_key: account_id),
+    transaction_account_options_for_select(accounts, selected: account),
     { include_blank: true },
     id: dom_id(transaction, attribute), hidden: true,
     data: select_data.merge(combobox_target: "select") %>
   <%= tag.input type: "text", id: field_id, class: "combobox__input",
-    value: accounts.find { |account| account.id == account_id }&.name,
+    value: (account.name if account&.real?),
     placeholder: "#{label}…",
     role: "combobox", autocomplete: "off", autocapitalize: "none", spellcheck: "false",
     aria: { autocomplete: "list", expanded: "false", controls: "#{field_id}_list" },

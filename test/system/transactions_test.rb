@@ -689,6 +689,108 @@ class TransactionsTest < ApplicationSystemTestCase
     assert_equal [ "Liability Account", "Café Sample" ], [ created.src_account.name, created.dest_account.name ]
   end
 
+  test "a party with both accounts is listed once and Type picks between them" do
+    expense = Account.create!(user: @user, currency: currencies(:usd), name: "Sample Person", kind: :expense)
+    revenue = Account.create!(user: @user, currency: currencies(:usd), name: "Sample Person", kind: :revenue)
+    visit transactions_path
+
+    within("#new_transaction") do
+      assert_no_field "Type"
+      fill_in "transaction[description]", with: "Type control probe"
+      pick_account "Sample Person", from: "From" # one match, or this is ambiguous
+      pick_account accounts(:asset_account).name, from: "To"
+      # Money back from someone you spend with, until told otherwise.
+      assert_type_field selected: "↑ Refund", options: [ "↑ Refund", "↑ Deposit" ]
+      select "↑ Deposit", from: "Type"
+      assert_selector "select.tx-type--deposit[title='Counts as income']"
+
+      # Another bank account doesn't undo the choice.
+      pick_account accounts(:liability_account).name, from: "To"
+      assert_type_field selected: "↑ Deposit"
+
+      # Someone with no expense account has only ever paid you.
+      pick_account accounts(:revenue_account).name, from: "From"
+      assert_type_field selected: "↑ Deposit"
+      pick_account "Sample Person", from: "From"
+      assert_type_field selected: "↑ Refund"
+      select "↑ Deposit", from: "Type"
+
+      fill_in "transaction[amount]", with: "5.00"
+      click_button "Create"
+    end
+
+    assert_selector "#transactions .transaction", text: "Type control probe"
+    created = Transaction.find_by!(description: "Type control probe")
+    assert_equal revenue, created.src_account
+
+    # Editing starts from the saved type; Cancel restores it.
+    within("##{ActionView::RecordIdentifier.dom_id(created)}") do
+      click_cell "transaction[description]"
+      assert_type_field selected: "↑ Deposit"
+      select "↑ Refund", from: "Type"
+      find("a[title='Cancel']").click
+      click_cell "transaction[description]"
+      assert_type_field selected: "↑ Deposit"
+      select "↑ Refund", from: "Type"
+      click_button "Save"
+      assert_selector ".row.show .tx-type", text: "Refund"
+    end
+    assert_equal expense, created.reload.src_account
+  end
+
+  test "Type is plain text for a transfer and offers the outgoing choices for a payment" do
+    visit transactions_path
+
+    within("#new_transaction") do
+      pick_account accounts(:asset_account).name, from: "From"
+      pick_account accounts(:liability_account).name, from: "To"
+      assert_selector "span.tx-type", text: "Transfer"
+      assert_no_field "Type"
+
+      # Paying someone who has only paid you is still spending.
+      pick_account accounts(:revenue_account).name, from: "To"
+      assert_type_field selected: "↓ Withdrawal", options: [ "↓ Withdrawal", "↓ Clawback" ]
+      assert_no_selector "span.tx-type"
+    end
+  end
+
+  test "an expense account created by an edit changes what the new form suggests" do
+    income = Transaction.create!(user: @user, src_account: accounts(:revenue_account), dest_account: accounts(:asset_account),
+      amount_minor: 500, currency: currencies(:usd), description: "Stale suggestion probe", transacted_at: 1.hour.ago)
+    visit transactions_path
+
+    within("##{ActionView::RecordIdentifier.dom_id(income)}") do
+      click_cell "transaction[description]"
+      select "↑ Refund", from: "Type"
+      click_button "Save"
+      assert_selector ".row.show .tx-type", text: "Refund"
+    end
+
+    within("#new_transaction") do
+      pick_account accounts(:revenue_account).name, from: "From"
+      pick_account accounts(:asset_account).name, from: "To"
+      assert_type_field selected: "↑ Refund"
+    end
+  end
+
+  test "Type can be chosen at phone width" do
+    resize_viewport(390, 844)
+    payment = manual_transaction("Phone type probe", 500)
+    visit transactions_path
+
+    within("##{ActionView::RecordIdentifier.dom_id(payment)}") do
+      find(".menu-trigger").click
+      find("[role=menuitem]", text: "Edit").click
+      assert_type_field selected: "↓ Withdrawal"
+
+      # A transfer leaves nothing to choose, so the field goes.
+      pick_account accounts(:liability_account).name, from: "To"
+      assert_no_selector ".edit .field-type"
+      pick_account accounts(:revenue_account).name, from: "To"
+      assert_type_field selected: "↓ Withdrawal"
+    end
+  end
+
   test "the arrow keys walk the account list past accounts the other side rules out" do
     visit transactions_path
 
@@ -1483,6 +1585,10 @@ class TransactionsTest < ApplicationSystemTestCase
     cell = find("button[data-field='#{field}']")
     cell.hover
     cell.click
+  end
+
+  def assert_type_field(**options)
+    assert_selector :select, "Type", **options
   end
 
   def manual_transaction(description, amount_minor)

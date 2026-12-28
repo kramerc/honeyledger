@@ -294,4 +294,12 @@ class TransactionsHelperTest < ActionView::TestCase
   def parse(html)
     Nokogiri::HTML5.fragment(html.to_s)
   end
+
+  test "transaction_counterpart_kind_options follow the direction of the money" do
+    incoming = Transaction.new(src_account: accounts(:expense_account), dest_account: accounts(:asset_account))
+    outgoing = Transaction.new(src_account: accounts(:asset_account), dest_account: accounts(:expense_account))
+
+    assert_equal [ [ "↑ Refund", "expense" ], [ "↑ Deposit", "revenue" ] ], transaction_counterpart_kind_options(incoming)
+    assert_equal [ [ "↓ Withdrawal", "expense" ], [ "↓ Clawback", "revenue" ] ], transaction_counterpart_kind_options(outgoing)
+  end
 end

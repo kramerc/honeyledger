@@ -22,8 +22,22 @@ class Transaction < ApplicationRecord
   belongs_to :merged_into, class_name: "Transaction", optional: true
   has_many :merged_sources, class_name: "Transaction", foreign_key: "merged_into_id", dependent: :destroy
 
+  # Which of the counterpart's two accounts to post to, "expense" or "revenue".
+  # The form lists each party once, so From or To may name its other account;
+  # the matching one is found, or created with the transaction. Blank keeps the
+  # accounts as given.
+  COUNTERPART_KINDS = %w[ expense revenue ].freeze
+  attr_accessor :counterpart_kind
+  validates :counterpart_kind, inclusion: { in: COUNTERPART_KINDS }, allow_blank: true
+  validate :counterpart_shares_currency
+
+  # Ahead of the currency, which follows the destination account.
+  before_validation :assign_counterpart_of_kind, unless: :opening_balance?
   before_validation :assign_currency_from_dest_account, unless: :opening_balance?
   before_validation :assign_cleared_at_from_cleared, unless: :opening_balance?
+
+  # Ahead of the association's own autosave, which can't recover from a lost race.
+  before_save :save_new_counterpart, prepend: true
 
   after_create :mark_parent_as_split, if: :parent_transaction_id?
   after_destroy :unmark_parent_if_last_child, if: :parent_transaction_id?
@@ -88,6 +102,12 @@ class Transaction < ApplicationRecord
 
   validate :accounts_cannot_be_same, unless: -> { src_account_id.nil? || dest_account_id.nil? }
   validate :income_expense_must_pair_with_balance_sheet
+
+  # The side holding the expense or revenue account, when exactly one does.
+  def counterpart_side
+    sides = %i[ src_account dest_account ].select { |side| public_send(side)&.income_expense? }
+    sides.first if sides.one? && src_account && dest_account
+  end
 
   def cleared
     return @cleared if defined?(@cleared)
@@ -164,6 +184,53 @@ class Transaction < ApplicationRecord
       end
 
       fully_loaded ? merged_sources : merged_sources.includes(transaction_sources: :sourceable).to_a
+    end
+
+    def assign_counterpart_of_kind
+      @conflicting_counterpart = nil
+      return unless counterpart_kind.in?(COUNTERPART_KINDS)
+
+      side = counterpart_side
+      account = public_send(side) if side
+      # Someone else's account is left for the access validation to reject.
+      return if account.nil? || account.virtual? || user.nil? || !account.accessible_by?(user)
+
+      counterpart = account.counterpart_of_kind(counterpart_kind)
+      if counterpart.currency_id == account.currency_id
+        public_send("#{side}=", counterpart)
+      else
+        @conflicting_counterpart = counterpart
+      end
+    end
+
+    # Another save or an import may have created the same account since
+    # assign_counterpart_of_kind looked, so use theirs then. The savepoint keeps
+    # the failed insert from aborting this save's own database transaction.
+    def save_new_counterpart
+      side = counterpart_side
+      account = public_send(side) if side
+      return unless counterpart_kind.present? && account&.new_record?
+
+      begin
+        Account.transaction(requires_new: true) { account.save! }
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+        existing = account.counterpart_of_kind(counterpart_kind)
+        raise if existing.new_record?
+
+        if existing.currency_id == account.currency_id
+          public_send("#{side}=", existing)
+        else
+          @conflicting_counterpart = existing
+          counterpart_shares_currency
+          throw :abort
+        end
+      end
+    end
+
+    def counterpart_shares_currency
+      return if @conflicting_counterpart.nil?
+
+      errors.add(:base, "#{@conflicting_counterpart.name} already has another #{@conflicting_counterpart.kind} account, in #{@conflicting_counterpart.currency.code}")
     end
 
     def assign_currency_from_dest_account

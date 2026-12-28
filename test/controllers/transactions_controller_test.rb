@@ -56,6 +56,54 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "create posts to the counterpart account of the chosen kind" do
+    assert_difference("Account.revenue.count", 1) do
+      post transactions_url, params: { transaction: {
+        src_account_id: accounts(:expense_account).id, dest_account_id: accounts(:asset_account).id,
+        counterpart_kind: "revenue", amount: "5.00", transacted_at: Time.current
+      } }, as: :turbo_stream
+    end
+
+    assert_response :success
+    assert Transaction.order(:id).last.src_account.revenue?
+  end
+
+  test "a rejected create with a counterpart account to be created renders the form" do
+    assert_no_difference([ "Account.count", "Transaction.count" ]) do
+      post transactions_url, params: { transaction: {
+        src_account_id: accounts(:expense_account).id, dest_account_id: accounts(:asset_account).id,
+        counterpart_kind: "revenue", amount: "5.00", transacted_at: ""
+      } }, as: :turbo_stream
+    end
+
+    assert_response :unprocessable_entity
+  end
+
+  test "a create rejected over the counterpart's currency keeps the chosen type" do
+    Account.create!(user: @user, currency: currencies(:eur), name: "Expense Account", kind: :revenue)
+
+    post transactions_url, params: { transaction: {
+      src_account_id: accounts(:expense_account).id, dest_account_id: accounts(:asset_account).id,
+      counterpart_kind: "revenue", amount: "5.00", transacted_at: Time.current
+    } }, as: :turbo_stream
+
+    assert_response :unprocessable_entity
+    assert_select "select[name='transaction[counterpart_kind]'] option[selected][value=revenue]"
+  end
+
+  test "a rejected create does not reveal another user's account name" do
+    foreign = accounts(:two)
+
+    { src_account_id: :dest_account_id, dest_account_id: :src_account_id }.each do |foreign_side, own_side|
+      post transactions_url, params: { transaction: {
+        foreign_side => foreign.id, own_side => accounts(:asset_account).id, amount: "5.00", transacted_at: Time.current
+      } }, as: :turbo_stream
+
+      assert_response :unprocessable_entity
+      assert_not_includes response.body, foreign.name
+    end
+  end
+
   test "index.json returns every transaction, unpaginated" do
     Transaction::Page.stub(:size, 1) do
       get transactions_url(format: :json)

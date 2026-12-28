@@ -30,6 +30,17 @@ module TransactionsHelper
     tag.span(label, **html_options.merge(class: class_names(css, html_options[:class])))
   end
 
+  # The edit form's choices for a transaction with an expense or revenue side:
+  # which of the two that side is. The words depend on the direction, and
+  # transactions--form rewrites them when it changes.
+  def transaction_counterpart_kind_options(transaction)
+    if transaction.counterpart_side == :src_account
+      [ [ "↑ Refund", "expense" ], [ "↑ Deposit", "revenue" ] ]
+    else
+      [ [ "↓ Withdrawal", "expense" ], [ "↓ Clawback", "revenue" ] ]
+    end
+  end
+
   # Editable cells. Each shows its value as a button; clicking it puts the
   # row into edit mode with that field focused, where Save confirms and
   # Cancel discards (see transactions--row#editField). Cleared is the one

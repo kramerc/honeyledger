@@ -56,7 +56,11 @@ export default class extends Controller {
   keepSelection(event) {
     const { value, selectionStart, selectionEnd } = this.inputTarget
     const allSelected = value !== "" && selectionStart === 0 && selectionEnd === value.length
-    if (allSelected && document.activeElement === this.inputTarget) event.preventDefault()
+    if (!allSelected) return
+
+    // The name stays selected after focus moves to a select, such as Type.
+    event.preventDefault()
+    this.inputTarget.focus()
   }
 
   // Wired to click. Selecting the name lets typing replace it.

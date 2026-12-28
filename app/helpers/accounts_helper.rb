@@ -32,6 +32,38 @@ module AccountsHelper
     end
   end
 
+  # A transaction form's From or To options: balance-sheet accounts by kind,
+  # then each party once, however many of its expense and revenue accounts
+  # exist. A party's option stands for the selected account if that is one of
+  # its own, else its expense account; data-expense tells transactions--form
+  # whether it has one. selected may be unsaved, on a rejected save.
+  def transaction_account_options_for_select(accounts, selected: nil)
+    parties, balance_sheet = accounts.partition(&:income_expense?)
+    groups = Account.kinds.keys.filter_map do |kind|
+      of_kind = balance_sheet.select { |account| account.kind == kind }
+      [ kind.titleize, account_options(of_kind) ] if of_kind.any?
+    end
+
+    party_key = ->(account) { [ account.name.downcase, account.currency_id ] }
+    selected_id = selected&.id
+    options = parties.group_by(&party_key).map do |key, party_accounts|
+      account = party_accounts.find { |candidate| candidate == selected } ||
+        party_accounts.find(&:expense?) || party_accounts.first
+      selected_id ||= account.id if selected&.income_expense? && party_key.call(selected) == key
+      [ key, account, party_accounts.any?(&:expense?) ]
+    end
+
+    # Two parties of one name differ only in currency, so say which is which.
+    shared_names = options.map { |(name, _), _, _| name }.tally.select { |_, count| count > 1 }
+    options.map! do |(name, _), account, expense|
+      label = shared_names.key?(name) ? "#{account.name} (#{account.currency.code})" : account.name
+      [ label, account.id, { data: { currency: account.currency.code, kind: account.kind, expense: expense } } ]
+    end
+    groups << [ "Expense & revenue", options ] if options.any?
+
+    grouped_options_for_select(groups, selected_id)
+  end
+
   def grouped_account_options_for_select(accounts, groups, selected_key: nil)
     accounts_by_kind = accounts.group_by(&:kind)
 

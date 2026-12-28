@@ -155,14 +155,16 @@ From and To in the transaction form are text fields that filter a grouped list (
 
 - A hidden `<select>` stays the source of truth: it submits, and other controllers listen to its `change` and disable its options. The visible input has no `name`.
 - Clicking the field opens the whole list at the current account, with the name selected so typing replaces it. Reaching it with Tab opens nothing until the user types or presses an arrow key.
-- Every typed word must appear in the name, in any order, ignoring case and accents. The list keeps its kind groups and highlights the best match.
+- Every typed word must appear in the name, in any order, ignoring case and accents. The list keeps its groups and highlights the best match.
 - Enter or Tab picks the highlighted account; Enter with the list closed submits the form. Escape closes the list and restores the name; a second Escape cancels the edit. Leaving the field empty clears it, leaving a full account name picks it, and any other leftover text reverts.
+- Asset, liability, and equity accounts are grouped by kind. Everyone else is under "Expense & revenue", listed once even when they have both an expense and a revenue account, because which of the two applies is a question about the transaction, not about whom it was with. The Type field asks it (below).
 - Accounts the other side rules out stay listed at half opacity and can't be picked.
 - The list is a popover in the menu's style (`--cream`, `--divider` border, 8px radius, soft shadow), at least as wide as the field and up to 360px, where names wrap instead of truncating. The highlighted option has a `--honey-light` tint and a 3px `--honey-dark` bar; the current account is weight 600. The controller places it, above the field when there is more room there, in the same task that shows it.
 
 ### Type indicator and badges
 
 - **Transaction type** (`.tx-type`): coloured text, not a pill: an arrow and a word ("↓ Withdrawal", "↑ Deposit", "⇄ Transfer") at `0.8rem`, weight 600, with no background or border. Deposits and refunds use `--color-positive`, withdrawals and clawbacks `--color-negative`, transfers `--bark-light`.
+- **Type in the edit form:** with a person or merchant on one side, the type is a select in the same colours: Refund or Deposit for money in, Withdrawal or Clawback for money out, with a `title` that says what each does to spending or income. It posts to their expense or revenue account, creating it when missing. Picking someone new, or turning the direction round, suggests Withdrawal for money out and, for money in, Refund when they have an expense account, else Deposit. A transfer's type stays text, hidden on phones.
 - **Source badges** (`.source-badge--simplefin`, `--lunchflow`, `--blockchain`, `--csv`): 3px radius, 1px `currentColor` border, under the date.
 - **Status badges** (`.excluded-badge`, `.merged-badge`): outlined, 3px radius, beside the type. Merged is a link in the row that toggles the merged details; it is plain text in the edit form.
 - **Status markers** (`.marker`): a parenthetical flag beside a value, such as an aggregator account's "(stale)" or "(missing)" currency, in `--accent-text` with a `title` that explains it.
