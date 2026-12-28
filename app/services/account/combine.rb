@@ -94,11 +94,14 @@ class Account::Combine
     # The account already carrying the name, else the busiest, else the oldest.
     def account_to_keep(accounts)
       accounts.find { |account| account.name.casecmp?(@name) } ||
-        accounts.min_by { |account| [ -transaction_count(account), account.id ] }
+        accounts.min_by { |account| [ -transaction_counts.fetch(account.id, 0), account.id ] }
     end
 
-    def transaction_count(account)
-      Transaction.where(src_account: account).or(Transaction.where(dest_account: account)).count
+    # Every selected account's count, read once, before anything moves.
+    def transaction_counts
+      @transaction_counts ||= %i[ src_account_id dest_account_id ]
+        .map { |side| Transaction.where(side => @accounts.map(&:id)).group(side).count }
+        .reduce { |sources, destinations| sources.merge(destinations) { |_, *counts| counts.sum } }
     end
 
     def save_import_rule(target)

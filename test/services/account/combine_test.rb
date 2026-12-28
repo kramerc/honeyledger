@@ -37,6 +37,18 @@ class Account::CombineTest < ActiveSupport::TestCase
     assert_equal [ @movie.id, @taxi.id ], party_accounts.map(&:id)
   end
 
+  test "counts transactions with the same number of queries however many accounts there are" do
+    counts = [ @accounts.first(2), @accounts ].map do |accounts|
+      queries = []
+      ActiveSupport::Notifications.subscribed(->(*, payload) { queries << payload[:sql] if payload[:sql].start_with?("SELECT COUNT(*)") && payload[:sql].include?("GROUP BY") }, "sql.active_record") do
+        combine(accounts: accounts, name: "Sample Person #{accounts.size}").call
+      end
+      queries.size
+    end
+
+    assert_equal [ 2, 2 ], counts
+  end
+
   test "keeps the account that already has the name" do
     @lunch.update!(name: "sample person")
 

@@ -817,7 +817,8 @@
   left: 0;
   right: 0;
   z-index: 101;
-  max-height: 100dvh;
+  /* Leaves some of the list in view, except on a very short window */
+  max-height: max(60dvh, 100dvh - var(--header-height) - 120px);
   overflow-y: auto;
   background-color: var(--cream);
   border-top: 2px solid var(--honey);

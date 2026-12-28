@@ -467,6 +467,21 @@ class AccountsTest < ApplicationSystemTestCase
     end
   end
 
+  test "changing the selection closes the cleanup confirmation" do
+    Account.create!(user: @user, name: "Stale Vendor", kind: :expense, currency: currencies(:usd))
+    other = Account.create!(user: @user, name: "Sample Vendor", kind: :expense, currency: currencies(:usd))
+    Transaction.create!(user: @user, src_account: accounts(:asset_account), dest_account: other, amount_minor: 100, currency: currencies(:usd), transacted_at: 1.day.ago)
+
+    visit accounts_path
+    click_button "Clean up 1 empty account"
+    assert_text "will be permanently deleted"
+    fill_in "Filter accounts", with: "Sample"
+    click_button "Select all 1 shown"
+
+    assert_no_selector ".selection-confirmation"
+    within(".selection-bar") { assert_text "2 accounts selected" }
+  end
+
   test "canceling the cleanup confirmation keeps the empty accounts" do
     empty_expense = Account.create!(user: @user, name: "Stale Vendor", kind: :expense, currency: currencies(:usd))
     empty_revenue = Account.create!(user: @user, name: "Stale Income", kind: :revenue, currency: currencies(:usd))
@@ -551,8 +566,9 @@ class AccountsTest < ApplicationSystemTestCase
     find("input.selection-checkbox[data-account-id='#{account.id}']").click
   end
 
-  # The open panel can cover the row in the test window, which a real click refuses.
+  # The open panel covers the foot of the window, so bring the last rows above it first.
   def toggle_behind_panel(account)
-    page.execute_script("arguments[0].click()", find("input.selection-checkbox[data-account-id='#{account.id}']"))
+    page.scroll_to(:bottom)
+    toggle_select(account)
   end
 end

@@ -32,6 +32,9 @@ class Account::Merge
       # repointing can never collide.
       @user.import_rules.where(account_id: source_ids).update_all(account_id: @target.id)
 
+      # Likewise their CSV uploads, whose rows are the source of imported transactions.
+      Csv::Import.where(account_id: source_ids).update_all(account_id: @target.id)
+
       # Only the target's balance changes: every moved transaction keeps its balance-sheet
       # counterpart (and per-row amount) on the other side, so those balances stay correct.
       @target.reset_balance

@@ -136,16 +136,21 @@ class AccountsController < ApplicationController
   # (Turbo Drive re-renders the whole index, reflecting the removed rows and new balances).
   # A failure is shown inside the open panel, so the selection isn't lost.
   def combine
-    accounts = current_user.accounts.real.includes(:currency).where(id: Array(params[:account_ids])).to_a
+    account_ids = Array(params[:account_ids]).map(&:to_s).uniq
+    accounts = current_user.accounts.real.where(id: account_ids).to_a
+    name = params[:name].to_s.strip
     service = Account::Combine.new(
-      accounts: accounts, name: params[:name], money_in: params[:money_in],
+      accounts: accounts, name: name, money_in: params[:money_in],
       import_text: params[:import_text], user: current_user
     )
 
-    if service.call
-      redirect_to accounts_path, notice: "#{accounts.size} accounts combined into #{params[:name].strip}.", status: :see_other
+    # Combining what is left could give another outcome than the one the panel stated.
+    missing = accounts.size != account_ids.size
+
+    if !missing && service.call
+      redirect_to accounts_path, notice: "#{accounts.size} accounts combined into #{name}.", status: :see_other
     else
-      @combine_errors = service.errors
+      @combine_errors = missing ? [ "Some of the selected accounts no longer exist. Reload the page and select them again." ] : service.errors
       respond_to do |format|
         format.turbo_stream { render :combine_error, status: :unprocessable_entity }
         format.html { redirect_to accounts_path, alert: @combine_errors.first, status: :see_other }

@@ -19,6 +19,24 @@ export default class extends Controller {
     // boxes appear checked.
     this.selectedIds = this.checkboxTargets.filter(checkbox => checkbox.checked).map(checkbox => checkbox.dataset.accountId)
     this.filter()
+
+    // The bar and panels are fixed over the foot of the page, so leave room to scroll the last
+    // rows clear of whichever is open.
+    this.panelObserver = new ResizeObserver(() => this.reservePanelSpace())
+    this.panels().forEach(panel => this.panelObserver.observe(panel))
+  }
+
+  disconnect() {
+    this.panelObserver.disconnect()
+  }
+
+  panels() {
+    return [ ...this.barTargets, ...this.confirmationTargets, ...this.cleanupConfirmationTargets ]
+  }
+
+  reservePanelSpace() {
+    const height = Math.max(0, ...this.panels().map(panel => panel.offsetHeight))
+    this.element.style.paddingBottom = height > 0 ? `${height}px` : ""
   }
 
   // Every word typed must appear somewhere in the name, in any order. Selected accounts stay
@@ -80,11 +98,12 @@ export default class extends Controller {
 
   updateBar() {
     this.updateSelectShownButton()
+    // It deletes the current selection, so it can't stay open on a list made from another one.
+    this.hideCleanupConfirmation()
 
     if (this.selectedIds.length < 1) {
       this.hideBar()
       this.hideConfirmation()
-      this.hideCleanupConfirmation()
       return
     }
 
@@ -130,11 +149,12 @@ export default class extends Controller {
   }
 
   selectedRows() {
-    return this.selectedIds.map(id => this.checkboxFor(id)).filter(Boolean)
+    return this.checkboxesFor(this.selectedIds)
   }
 
-  checkboxFor(id) {
-    return this.checkboxTargets.find(checkbox => checkbox.dataset.accountId === id)
+  checkboxesFor(ids) {
+    const checkboxes = new Map(this.checkboxTargets.map(checkbox => [ checkbox.dataset.accountId, checkbox ]))
+    return ids.map(id => checkboxes.get(id)).filter(Boolean)
   }
 
   pluralize(count, noun) {
@@ -260,7 +280,7 @@ export default class extends Controller {
   }
 
   openCleanupConfirmation(ids) {
-    const rows = ids.map(id => this.checkboxFor(id)).filter(Boolean)
+    const rows = this.checkboxesFor(ids)
 
     this.cleanupListTarget.replaceChildren()
     rows.forEach(row => {

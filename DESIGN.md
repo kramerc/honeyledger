@@ -164,7 +164,7 @@ From and To in the transaction form are text fields that filter a grouped list (
 ### Accounts list: filter and combine
 
 - **Filter:** a search field above the list, matching like the account picker (every word, any order, ignoring case and accents). Groups with no match are hidden. While it has text, a secondary button beside it selects or deselects every expense and revenue account shown.
-- **Selection:** checked accounts stay checked while the filter hides them, and the count says how many are hidden. The bar and panels (`.selection-bar`, `.selection-confirmation`, shared with the transactions table) are fixed to the bottom of the window. A panel taller than the window scrolls.
+- **Selection:** checked accounts stay checked while the filter hides them, and the count says how many are hidden. The bar and panels (`.selection-bar`, `.selection-confirmation`, shared with the transactions table) are fixed to the bottom of the window. A tall panel scrolls inside itself so some of the list stays in view, and the accounts page leaves room below its last row for whichever is open.
 - **Combine panel:** Name, Money in (only when both kinds are selected), and Use for future imports, then a `--honey-pale` box that states the outcome before the primary button. It follows the selection while open, and suggested text stops updating once the user edits it. An error from the server appears in the panel, so the selection isn't lost.
 
 ### Type indicator and badges
