@@ -192,6 +192,20 @@ class ImportRule::RetroactiveApplyTest < ActiveSupport::TestCase
     assert_equal @bank_account, revenue_transaction.dest_account
   end
 
+  test "apply moves a refund off its expense account by its source side" do
+    refund = create_sourced_transaction(
+      user: @user, src_account: @original_expense, dest_account: @bank_account,
+      amount_minor: 662, currency: @currency, description: "GROCERY STORE REFUND",
+      transacted_at: 1.day.ago, sourceable: simplefin_transactions(:transaction_two)
+    )
+
+    ImportRule::RetroactiveApply.new(user: @user, rule: @rule).apply
+
+    refund.reload
+    assert_equal @new_expense, refund.src_account
+    assert_equal @bank_account, refund.dest_account
+  end
+
   test "apply returns zero when no changes needed" do
     @imported_transaction.update!(dest_account: @new_expense)
 

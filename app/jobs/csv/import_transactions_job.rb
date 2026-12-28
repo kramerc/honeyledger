@@ -92,17 +92,17 @@ class Csv::ImportTransactionsJob < ApplicationJob
         # can't be blank, and ImportRule matching against an empty string
         # has no useful semantics, so fall back to a placeholder. Users can
         # rename the resulting "(no description)" account afterwards.
+        # The placeholder names no party, so money in is not a refund of money out.
         description_for_import = csv_transaction.description.presence || "(no description)"
 
         rule = user.import_rules.for_description(description_for_import).first
         rule_account = rule&.account
         bs_rule_account = rule_account if rule_account&.balance_sheet?
 
-        kind = ledger_side == :src ? :expense : :revenue
         counterpart = if rule_account && !bs_rule_account
           rule_account
         else
-          Account.find_or_create_for_import(user: user, description: description_for_import, kind: kind, currency: ledger_account.currency, skip_rules: true)
+          Account.counterpart_for_import(user: user, description: description_for_import, ledger_side: ledger_side, currency: ledger_account.currency, refundable: csv_transaction.description.present?)
         end
 
         if ledger_side == :src

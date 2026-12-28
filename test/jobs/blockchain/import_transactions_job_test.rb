@@ -292,6 +292,14 @@ class Blockchain::ImportTransactionsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "receipts keep the shared revenue counterpart even when an expense account has its name" do
+    @user.accounts.create!(name: "Bitcoin received", kind: :expense, currency: currencies(:btc))
+
+    perform
+
+    assert blockchain_transactions(:received).ledger_transactions.sole.src_account.revenue?
+  end
+
   private
 
     def perform

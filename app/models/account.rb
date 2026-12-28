@@ -81,6 +81,24 @@ class Account < ApplicationRecord
     scope.first || raise
   end
 
+  # The other side of an imported row that no import rule routes to an expense or
+  # revenue account. Money going out is spending. Money coming in from a party you
+  # have spent with is usually a refund, so it goes back to that party's expense
+  # account when one exists, even beside a revenue account of the same name (#351).
+  #
+  # An expense account in another currency is passed over: the row's amount is in
+  # the ledger account's currency and would be taken off the balance in the wrong
+  # unit. Pass refundable: false when the description doesn't identify a party.
+  def self.counterpart_for_import(user:, description:, ledger_side:, currency:, refundable: true)
+    if ledger_side == :dest && refundable
+      refunded = user.accounts.real.expense.where(currency: currency).find_by("LOWER(name) = LOWER(?)", description)
+      return refunded if refunded
+    end
+
+    kind = ledger_side == :src ? :expense : :revenue
+    find_or_create_for_import(user: user, description: description, kind: kind, currency: currency, skip_rules: true)
+  end
+
   def self.opening_balance_for(user:, kind:)
     scope = Account.where(user: user, kind: kind, virtual: true)
                    .where("LOWER(name) = LOWER(?)", "Opening Balance")
