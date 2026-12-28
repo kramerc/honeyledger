@@ -91,12 +91,17 @@ export default class extends Controller {
   }
 
   findEditField(name) {
-    return this.editFrame?.querySelector(`[name="${CSS.escape(name)}"]:not([type="hidden"])`)
+    const field = this.editFrame?.querySelector(`[name="${CSS.escape(name)}"]:not([type="hidden"])`)
+    // From and To submit through a hidden select; the user's field is the
+    // text input in front of it (transactions/_account_picker).
+    return field?.closest(".combobox")?.querySelector("[role=combobox]") ?? field
   }
 
   focusField(field) {
     field.focus()
-    if (field.tagName === "SELECT") {
+    if (field.getAttribute("role") === "combobox") {
+      field.click() // opens its list
+    } else if (field.tagName === "SELECT") {
       try { field.showPicker() } catch { /* needs a recent user gesture; focus is enough */ }
     } else if (field.type === "text") {
       field.select()
@@ -105,10 +110,10 @@ export default class extends Controller {
 
   cancelEdit(event) {
     // Escape on a select whose list is open only closes the list; the next
-    // Escape discards the edit. Clicking From, To, or Category opens its list
-    // straight away, so this is the common way out of a list. Chrome already
-    // keeps that Escape from reaching the page; this guard covers browsers
-    // that let it through.
+    // Escape discards the edit. Clicking Category opens its list straight
+    // away, so this is the common way out of a list. Chrome already keeps
+    // that Escape from reaching the page; this guard covers browsers that let
+    // it through. From and To handle their own (combobox_controller.js).
     if (event.type === "keydown" && this.isOpenSelect(event.target)) return
 
     event.preventDefault()

@@ -74,8 +74,8 @@ class AccountSummaryTest < ApplicationSystemTestCase
     within("#" + dom_id(account, :summary)) { assert_text "$0.00" }
 
     fill_in "transaction[description]", with: "Summary live probe"
-    select account.name, from: "transaction[src_account_id]"
-    select accounts(:expense_account).name, from: "transaction[dest_account_id]"
+    pick_account account.name, from: "From"
+    pick_account accounts(:expense_account).name, from: "To"
     fill_in "transaction[amount]", with: "12.34"
     click_button "Create"
 

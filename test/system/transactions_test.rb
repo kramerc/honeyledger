@@ -15,8 +15,8 @@ class TransactionsTest < ApplicationSystemTestCase
     visit transactions_path
 
     fill_in "transaction[description]", with: "Live update probe"
-    select src.name, from: "transaction[src_account_id]"
-    select dest.name, from: "transaction[dest_account_id]"
+    pick_account src.name, from: "From"
+    pick_account dest.name, from: "To"
     fill_in "transaction[amount]", with: "12.34"
     click_button "Create"
 
@@ -164,8 +164,8 @@ class TransactionsTest < ApplicationSystemTestCase
     assert_no_text "Off-list row"
 
     fill_in "transaction[description]", with: "Filtered live create"
-    select account.name, from: "transaction[src_account_id]"
-    select accounts(:expense_account).name, from: "transaction[dest_account_id]"
+    pick_account account.name, from: "From"
+    pick_account accounts(:expense_account).name, from: "To"
     fill_in "transaction[amount]", with: "31.00"
     click_button "Create"
 
@@ -182,8 +182,8 @@ class TransactionsTest < ApplicationSystemTestCase
     assert_selector "#transactions .transaction", count: 2
 
     fill_in "transaction[description]", with: "Unfiltered live create"
-    select accounts(:asset_account).name, from: "transaction[src_account_id]"
-    select accounts(:expense_account).name, from: "transaction[dest_account_id]"
+    pick_account accounts(:asset_account).name, from: "From"
+    pick_account accounts(:expense_account).name, from: "To"
     fill_in "transaction[amount]", with: "31.00"
     click_button "Create"
 
@@ -536,8 +536,11 @@ class TransactionsTest < ApplicationSystemTestCase
 
       click_cell "transaction[src_account_id]"
 
-      assert_selector ".edit select[name='transaction[src_account_id]']:focus"
-      select accounts(:liability_account).name, from: "transaction[src_account_id]"
+      assert_selector ".edit [role=combobox]:focus"
+      # The whole list shows, opened at the current account.
+      assert_selector "[role=option][aria-selected='true'].combobox__option--active", text: accounts(:asset_account).name
+      assert_selector "[role=option]", text: accounts(:expense_account).name
+      pick_account accounts(:liability_account).name, from: "From"
       click_button "Save"
 
       assert_no_selector ".transaction.editing"
@@ -619,19 +622,175 @@ class TransactionsTest < ApplicationSystemTestCase
   test "Escape on an open account list closes the list before discarding the edit" do
     transaction = manual_transaction("List escape probe", 1500)
     visit transactions_path
-    draw_select_lists_in_page
 
     within_row(transaction) do
       click_cell "transaction[src_account_id]"
-      select = find(".edit select[name='transaction[src_account_id]']:open")
+      field = find(".edit [role=combobox][aria-expanded='true']")
+      field.send_keys("liab")
+      assert_selector "[role=option]", count: 1, text: accounts(:liability_account).name
+
+      field.send_keys(:escape)
+      assert_selector ".edit [role=combobox][aria-expanded='false']:focus"
+      assert_field "From", with: accounts(:asset_account).name, exact: true
+      assert_selector ".transaction.editing"
+
+      field.send_keys(:escape)
+      assert_no_selector ".transaction.editing"
+    end
+  end
+
+  test "Escape on an open category list closes the list before discarding the edit" do
+    transaction = manual_transaction("Category escape probe", 1500)
+    visit transactions_path
+    draw_select_lists_in_page
+
+    within_row(transaction) do
+      click_cell "transaction[category_id]"
+      select = find(".edit select[name='transaction[category_id]']:open")
 
       select.send_keys(:escape)
-      assert_selector ".edit select[name='transaction[src_account_id]']:focus:not(:open)"
+      assert_selector ".edit select[name='transaction[category_id]']:focus:not(:open)"
       assert_selector ".transaction.editing"
 
       select.send_keys(:escape)
       assert_no_selector ".transaction.editing"
     end
+  end
+
+  test "typing filters the accounts and the keyboard alone fills in both sides" do
+    Account.create!(user: @user, currency: currencies(:usd), name: "Café Sample", kind: :expense)
+    visit transactions_path
+
+    within("#new_transaction") do
+      fill_in "transaction[description]", with: "Keyboard picker probe"
+      send_keys :tab
+      assert_selector "[role=combobox]:focus[aria-expanded='false']"
+
+      # Words match in any order, whatever their case.
+      send_keys "account LIAB"
+      assert_equal [ accounts(:liability_account).name ], all("[role=option]").map(&:text)
+      assert_equal [ "Liability" ], all(".combobox__group").map(&:text)
+      send_keys :enter
+      assert_field "From", with: accounts(:liability_account).name, exact: true
+
+      # Accents don't matter, and Tab picks the match on its way out.
+      send_keys :tab, "cafe"
+      assert_equal [ "Café Sample" ], all("[role=option]").map(&:text)
+      send_keys :tab
+      assert_field "To", with: "Café Sample", exact: true
+      assert_selector "input[name='transaction[amount]']:focus"
+      assert_selector ".tx-type", text: "Withdrawal"
+
+      send_keys "7.50", :enter
+    end
+
+    assert_selector "#transactions .transaction", text: "Keyboard picker probe"
+    created = Transaction.find_by!(description: "Keyboard picker probe")
+    assert_equal [ "Liability Account", "Café Sample" ], [ created.src_account.name, created.dest_account.name ]
+  end
+
+  test "the arrow keys walk the account list past accounts the other side rules out" do
+    visit transactions_path
+
+    within("#new_transaction") do
+      pick_account accounts(:expense_account).name, from: "To"
+
+      field = find_field("From", exact: true)
+      field.click
+      assert_selector "[role=option][aria-disabled='true']", text: accounts(:revenue_account).name
+      # Up from nothing highlighted wraps to the last account that can be used.
+      field.send_keys(:arrow_up)
+      assert_selector ".combobox__option--active", text: accounts(:unlinked_liability).name
+      field.send_keys(:arrow_down)
+      assert_selector ".combobox__option--active", text: accounts(:one).name
+
+      find("[role=option]", text: accounts(:revenue_account).name).click
+      assert_field "From", with: "", exact: true
+    end
+  end
+
+  test "leaving an account field settles what was typed" do
+    visit transactions_path
+
+    within("#new_transaction") do
+      pick_account accounts(:asset_account).name, from: "From"
+      field = find_field("From", exact: true)
+      select = find("select[name='transaction[src_account_id]']", visible: :all)
+
+      field.click
+      field.send_keys("no such account")
+      assert_text "No matching accounts"
+      find_field("transaction[description]").click
+      assert_field "From", with: accounts(:asset_account).name, exact: true
+
+      field.click
+      field.send_keys("liability account")
+      find_field("transaction[description]").click
+      assert_field "From", with: accounts(:liability_account).name, exact: true
+      assert_equal accounts(:liability_account).id.to_s, select.value
+
+      field.click
+      field.send_keys(:backspace)
+      find_field("transaction[description]").click
+      assert_field "From", with: "", exact: true
+      assert_equal "", select.value
+    end
+  end
+
+  test "emptying an account field and pressing Tab or Enter clears it" do
+    visit transactions_path
+
+    within("#new_transaction") do
+      select = find("select[name='transaction[src_account_id]']", visible: :all)
+
+      [ :tab, :enter ].each do |key|
+        pick_account accounts(:asset_account).name, from: "From"
+        field = find_field("From", exact: true)
+        field.click
+        field.send_keys(:backspace)
+        assert_no_selector ".combobox__option--active"
+        field.send_keys(key)
+
+        assert_field "From", with: "", exact: true
+        assert_equal "", select.value
+      end
+    end
+  end
+
+  test "Cancel restores the accounts and what follows from them" do
+    transaction = manual_transaction("Account cancel probe", 1500)
+    visit transactions_path
+
+    within_row(transaction) do
+      click_cell "transaction[src_account_id]"
+      pick_account accounts(:liability_account).name, from: "From"
+      click_link "Cancel"
+      assert_no_selector ".transaction.editing"
+
+      click_cell "transaction[src_account_id]"
+      assert_field "From", with: accounts(:asset_account).name, exact: true
+      find(".edit [role=combobox]:focus").send_keys(:escape)
+
+      find_field("To", exact: true).click
+      assert_selector "[role=option][aria-disabled='true']", text: accounts(:asset_account).name
+      assert_no_selector "[role=option][aria-disabled='true']", text: accounts(:liability_account).name
+    end
+  end
+
+  test "on a phone the account list stays within the screen" do
+    resize_viewport(390, 700)
+    visit transactions_path
+    click_button "New transaction"
+
+    within("#new_transaction") do
+      find_field("To", exact: true).click
+      assert_selector "[role=option]", text: accounts(:expense_account).name
+    end
+    box = page.evaluate_script("document.querySelector('.combobox__popover:popover-open').getBoundingClientRect().toJSON()")
+    assert_operator box["left"], :>=, 0
+    assert_operator box["right"], :<=, 390
+    assert_operator box["top"], :>=, 0
+    assert_operator box["bottom"], :<=, 700
   end
 
   test "an empty category cell opens edit mode on the category" do
@@ -1070,8 +1229,8 @@ class TransactionsTest < ApplicationSystemTestCase
 
       fill_in "transaction[transacted_at]", with: Time.zone.parse("2020-01-01 10:00")
       fill_in "transaction[description]", with: "Backdated probe"
-      select account.name, from: "transaction[src_account_id]"
-      select accounts(:expense_account).name, from: "transaction[dest_account_id]"
+      pick_account account.name, from: "From"
+      pick_account accounts(:expense_account).name, from: "To"
       fill_in "transaction[amount]", with: "3.00"
       click_button "Create"
 

@@ -1,6 +1,6 @@
 <%= form_with(model: transaction, data: {
   controller: "transactions--form",
-  action: "transactions--form#clearError",
+  action: "transactions--form#clearError reset->transactions--form#refreshAfterReset",
   transactions__row_target: "form"
 }, html: { autocomplete: "off" }) do |form| %>
   <%# Tells the create action which account's list is on screen, so the new row is
@@ -43,22 +43,18 @@
     </div>
 
     <div>
-      <%= form.label :src_account_id, "From" %>
-      <%= form.select :src_account_id,
-        grouped_account_options_for_select(accounts, Account.kinds.keys, selected_key: transaction.src_account_id),
-        { include_blank: "From…" },
-        data: {
+      <%= render "transactions/account_picker", form: form, transaction: transaction, accounts: accounts,
+        attribute: :src_account_id, label: "From",
+        select_data: {
           action: "transactions--form#updateEnabledAccounts transactions--form#updateTypeFromSelectedAccounts",
           transactions__form_target: "srcAccount"
         } %>
     </div>
 
     <div>
-      <%= form.label :dest_account_id, "To" %>
-      <%= form.select :dest_account_id,
-        grouped_account_options_for_select(accounts, Account.kinds.keys, selected_key: transaction.dest_account_id),
-        { include_blank: "To…" },
-        data: {
+      <%= render "transactions/account_picker", form: form, transaction: transaction, accounts: accounts,
+        attribute: :dest_account_id, label: "To",
+        select_data: {
           action: "transactions--form#updateEnabledAccounts transactions--form#updateCurrency transactions--form#updateTypeFromSelectedAccounts",
           transactions__form_target: "destAccount"
         } %>

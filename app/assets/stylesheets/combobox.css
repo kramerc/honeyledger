@@ -1,0 +1,99 @@
+/* Combobox: a text field that filters a list of options
+   (combobox_controller.js, which also places the list). The field takes its
+   look from the form it sits in; this file styles the list. */
+
+/* No box of its own, so the field lays out as a direct child of its cell. */
+.combobox {
+  display: contents;
+}
+
+.combobox__popover[popover] {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 8px));
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background-color: var(--cream);
+  color: var(--bark-medium);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* The heading stays in view while its accounts scroll past. */
+.combobox__group {
+  position: sticky;
+  top: 0;
+  padding: 6px 12px 2px;
+  background-color: var(--cream);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Names wrap rather than truncate: this is where they get told apart. */
+.combobox__option {
+  padding: 5px 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.combobox__option[hidden] {
+  display: none;
+}
+
+.combobox__option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .combobox__option:hover {
+    background-color: var(--honey-light);
+    color: var(--bark);
+  }
+}
+
+/* What Enter picks. The bar carries it on the dark theme, where the tint
+   barely shows. */
+.combobox__option--active {
+  background-color: var(--honey-light);
+  color: var(--bark);
+  box-shadow: inset 3px 0 0 var(--honey-dark);
+}
+
+.combobox__option[aria-disabled="true"],
+.combobox__option[aria-disabled="true"]:hover {
+  background-color: transparent;
+  color: var(--bark-medium);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.combobox__empty {
+  padding: 8px 12px 4px;
+  color: var(--bark-medium);
+}
+
+.combobox__empty:empty {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .combobox__popover[popover] {
+    font-size: 1rem;
+  }
+
+  .combobox__option {
+    padding: 10px 12px;
+  }
+}

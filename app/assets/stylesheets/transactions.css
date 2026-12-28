@@ -1181,6 +1181,22 @@
   }
 }
 
+/* From and To: text fields with a list behind them (combobox.css), so they
+   carry the same caret as the selects. */
+.transactions form .row input.combobox__input {
+  padding-right: 22px;
+  background-image: var(--cell-edit-caret);
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 10px 6px;
+  text-overflow: ellipsis;
+}
+
+.transactions form .row input.combobox__input::placeholder {
+  color: var(--bark-light);
+  opacity: 1;
+}
+
 /* Touch screens have no hover to reveal the affordance, so the account and
    category cells show theirs at rest. */
 @media (pointer: coarse) {
