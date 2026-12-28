@@ -105,7 +105,7 @@ Suppressed findings have no thread; the ledger row is their adjudication. Never 
 Final `bin/sweep-pr ledger N --write …`, then `bin/sweep-pr status N`.
 
 - **Stop** when it reports the stop conditions met: every finding terminal, CI green on the head, delta verified clean at the head, or no delta because the head is the one the bots reviewed.
-- **Only `scan_ruby` is failing, and not because of this PR**: do not start round two for it. Report the PR that carries the fix. Once that is merged, merge `origin/main` into this branch, push, verify the delta (step 8), and run `status` again.
+- **Only `scan_ruby` is failing, and not because of this PR**: do not start round two for it. Report the PR that carries the fix. Once that is merged, run `git fetch origin main`, merge `origin/main` into this branch, push, verify the delta (step 8), and run `status` again.
 - **Round two, once**: if not met, fewer than two rounds have run, and round one produced at least one accepted finding, go back to step 3. Never a third round.
 - **Otherwise** list what remains for the user to adjudicate and stop. Anything a bot surfaces after the limit — a manual re-review, a late comment — is handled the same way: adjudicate in the ledger with the user, do not restart the loop.
 
