@@ -4,6 +4,8 @@
     never does. People and merchants are listed once each; the form's Type picks
     between their expense and revenue account. IDs come from the record because several forms share a page. %>
 <% account = transaction.public_send(attribute.to_s.delete_suffix("_id")) %>
+<%# A rejected save can still hold another user's account; never show its name. %>
+<% account = nil unless account&.accessible_by?(current_user) %>
 <% field_id = dom_id(transaction, "#{attribute}_picker") %>
 <%= form.label attribute, label, for: field_id %>
 <div class="combobox" data-controller="combobox">

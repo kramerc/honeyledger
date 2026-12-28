@@ -100,7 +100,7 @@ class Account < ApplicationRecord
   # has none yet. The name is unique per kind whatever the currency, so the
   # result may be in another currency than this account.
   def counterpart_of_kind(kind)
-    return self if self.kind == kind.to_s
+    return self if persisted? && self.kind == kind.to_s
 
     user.accounts.real.where(kind: kind).find_by("LOWER(name) = LOWER(?)", name) ||
       Account.new(user: user, name: name, kind: kind, currency: currency)

@@ -754,6 +754,25 @@ class TransactionsTest < ApplicationSystemTestCase
     end
   end
 
+  test "an expense account created by an edit changes what the new form suggests" do
+    income = Transaction.create!(user: @user, src_account: accounts(:revenue_account), dest_account: accounts(:asset_account),
+      amount_minor: 500, currency: currencies(:usd), description: "Stale suggestion probe", transacted_at: 1.hour.ago)
+    visit transactions_path
+
+    within("##{ActionView::RecordIdentifier.dom_id(income)}") do
+      click_cell "transaction[description]"
+      select "↑ Refund", from: "Type"
+      click_button "Save"
+      assert_selector ".row.show .tx-type", text: "Refund"
+    end
+
+    within("#new_transaction") do
+      pick_account accounts(:revenue_account).name, from: "From"
+      pick_account accounts(:asset_account).name, from: "To"
+      assert_type_field selected: "↑ Refund"
+    end
+  end
+
   test "Type can be chosen at phone width" do
     resize_viewport(390, 844)
     payment = manual_transaction("Phone type probe", 500)

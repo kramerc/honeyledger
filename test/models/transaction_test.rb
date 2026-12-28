@@ -1059,6 +1059,31 @@ class TransactionTest < ActiveSupport::TestCase
     assert_equal before + 1000, accounts(:revenue_account).reload.balance_minor
   end
 
+  test "counterpart_kind uses an account created while the transaction was saving" do
+    [ false, true ].each do |past_validation|
+      party = Account.create!(user: users(:one), currency: currencies(:usd), name: "Raced Party #{past_validation}", kind: :revenue)
+      transaction = build_counterpart_transaction(src: party, dest: accounts(:asset_account), kind: "expense")
+      assert transaction.valid?
+      winner = Account.create!(user: users(:one), currency: currencies(:usd), name: party.name, kind: :expense)
+
+      # Past its own validation, only the unique index catches the duplicate.
+      transaction.src_account.define_singleton_method(:valid?) { |*| true } if past_validation
+      assert_no_difference("Account.count") { assert transaction.save(validate: false) }
+
+      assert_equal winner, transaction.reload.src_account
+      assert_equal(-1000, winner.reload.balance_minor)
+    end
+  end
+
+  test "counterpart_kind rejects an account created in another currency while the transaction was saving" do
+    transaction = build_counterpart_transaction(src: accounts(:revenue_account), dest: accounts(:asset_account), kind: "expense")
+    assert transaction.valid?
+    Account.create!(user: users(:one), currency: currencies(:eur), name: "Revenue Account", kind: :expense)
+
+    assert_no_difference([ "Account.count", "Transaction.count" ]) { assert_not transaction.save(validate: false) }
+    assert_equal [ "Revenue Account already has another expense account, in EUR" ], transaction.errors[:base]
+  end
+
   test "counterpart_kind creates no account when the transaction is rejected" do
     transaction = build_counterpart_transaction(src: accounts(:revenue_account), dest: accounts(:asset_account), kind: "expense")
     transaction.transacted_at = nil

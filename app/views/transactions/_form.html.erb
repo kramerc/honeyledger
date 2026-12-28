@@ -1,6 +1,6 @@
 <%= form_with(model: transaction, data: {
   controller: "transactions--form",
-  action: "transactions--form#clearError reset->transactions--form#refreshAfterReset",
+  action: "transactions--form#clearError turbo:before-fetch-response->transactions--form#noteExpenseAccount reset->transactions--form#refreshAfterReset",
   transactions__row_target: "form"
 }, html: { autocomplete: "off" }) do |form| %>
   <%# Tells the create action which account's list is on screen, so the new row is
@@ -32,10 +32,12 @@
       <%# With an expense or revenue account on one side, the type is a choice
           between that party's two accounts; otherwise it is only shown. %>
       <% counterpart_side = transaction.counterpart_side %>
+      <%# A rejected save keeps the type that was asked for. %>
+      <% counterpart_kind = transaction.counterpart_kind.presence || (transaction.public_send(counterpart_side).kind if counterpart_side) %>
       <% kind_field_id = dom_id(transaction, :counterpart_kind) %>
       <%= form.label :counterpart_kind, "Type", for: kind_field_id %>
       <%= form.select :counterpart_kind,
-        options_for_select(transaction_counterpart_kind_options(transaction), counterpart_side && transaction.public_send(counterpart_side).kind),
+        options_for_select(transaction_counterpart_kind_options(transaction), counterpart_kind),
         {},
         id: kind_field_id, hidden: counterpart_side.nil?, disabled: counterpart_side.nil?,
         data: { transactions__form_target: "counterpartKind", action: "transactions--form#updateTypeFromSelectedAccounts" } %>

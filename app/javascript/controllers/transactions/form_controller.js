@@ -95,6 +95,20 @@ export default class extends Controller {
     this.counterpartKindTarget.value = counterpart.direction === "out" || refundable ? "expense" : "revenue"
   }
 
+  // Saving as spending or a refund gives the party an expense account if they
+  // had none. The page's other forms were rendered before that, so tell them,
+  // or they would go on suggesting Deposit. Runs before the response's stream
+  // replaces this form.
+  noteExpenseAccount(event) {
+    const counterpart = this.counterpart
+    if (!event.detail.fetchResponse.succeeded || !counterpart || this.counterpartKindTarget.value !== "expense") return
+
+    const value = CSS.escape(counterpart.option.value)
+    for (const option of document.querySelectorAll(`[data-controller~="${this.identifier}"] option[value="${value}"][data-expense]`)) {
+      option.dataset.expense = "true"
+    }
+  }
+
   updateTypeFromSelectedAccounts() {
     if (!this.hasSrcAccountTarget || !this.hasDestAccountTarget || !this.hasCounterpartKindTarget) return
 

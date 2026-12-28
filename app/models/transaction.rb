@@ -36,6 +36,9 @@ class Transaction < ApplicationRecord
   before_validation :assign_currency_from_dest_account, unless: :opening_balance?
   before_validation :assign_cleared_at_from_cleared, unless: :opening_balance?
 
+  # Ahead of the association's own autosave, which can't recover from a lost race.
+  before_save :save_new_counterpart, prepend: true
+
   after_create :mark_parent_as_split, if: :parent_transaction_id?
   after_destroy :unmark_parent_if_last_child, if: :parent_transaction_id?
   after_save :transfer_account_balances
@@ -197,6 +200,30 @@ class Transaction < ApplicationRecord
         public_send("#{side}=", counterpart)
       else
         @conflicting_counterpart = counterpart
+      end
+    end
+
+    # Another save or an import may have created the same account since
+    # assign_counterpart_of_kind looked, so use theirs then. The savepoint keeps
+    # the failed insert from aborting this save's own database transaction.
+    def save_new_counterpart
+      side = counterpart_side
+      account = public_send(side) if side
+      return unless counterpart_kind.present? && account&.new_record?
+
+      begin
+        Account.transaction(requires_new: true) { account.save! }
+      rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+        existing = account.counterpart_of_kind(counterpart_kind)
+        raise if existing.new_record?
+
+        if existing.currency_id == account.currency_id
+          public_send("#{side}=", existing)
+        else
+          @conflicting_counterpart = existing
+          counterpart_shares_currency
+          throw :abort
+        end
       end
     end
 
