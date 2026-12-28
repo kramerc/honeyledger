@@ -29,7 +29,17 @@
     </div>
 
     <div class="field-type">
-      <%= transaction_type_indicator(transaction, data: { transactions__form_target: "type" }) %>
+      <%# With an expense or revenue account on one side, the type is a choice
+          between that party's two accounts; otherwise it is only shown. %>
+      <% counterpart_side = transaction.counterpart_side %>
+      <% kind_field_id = dom_id(transaction, :counterpart_kind) %>
+      <%= form.label :counterpart_kind, "Type", for: kind_field_id %>
+      <%= form.select :counterpart_kind,
+        options_for_select(transaction_counterpart_kind_options(transaction), counterpart_side && transaction.public_send(counterpart_side).kind),
+        {},
+        id: kind_field_id, hidden: counterpart_side.nil?, disabled: counterpart_side.nil?,
+        data: { transactions__form_target: "counterpartKind", action: "transactions--form#updateTypeFromSelectedAccounts" } %>
+      <%= transaction_type_indicator(transaction, hidden: counterpart_side.present?, data: { transactions__form_target: "type" }) %>
       <% if transaction.excluded? %>
         <span class="excluded-badge" title="Excluded from calculations">Excluded</span>
       <% elsif transaction.persisted? && transaction.merged_sources.any? %>
@@ -46,7 +56,7 @@
       <%= render "transactions/account_picker", form: form, transaction: transaction, accounts: accounts,
         attribute: :src_account_id, label: "From",
         select_data: {
-          action: "transactions--form#updateEnabledAccounts transactions--form#updateTypeFromSelectedAccounts",
+          action: "transactions--form#updateEnabledAccounts transactions--form#suggestCounterpartKind transactions--form#updateTypeFromSelectedAccounts",
           transactions__form_target: "srcAccount"
         } %>
     </div>
@@ -55,7 +65,7 @@
       <%= render "transactions/account_picker", form: form, transaction: transaction, accounts: accounts,
         attribute: :dest_account_id, label: "To",
         select_data: {
-          action: "transactions--form#updateEnabledAccounts transactions--form#updateCurrency transactions--form#updateTypeFromSelectedAccounts",
+          action: "transactions--form#updateEnabledAccounts transactions--form#updateCurrency transactions--form#suggestCounterpartKind transactions--form#updateTypeFromSelectedAccounts",
           transactions__form_target: "destAccount"
         } %>
     </div>

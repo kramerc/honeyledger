@@ -56,6 +56,29 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "create posts to the counterpart account of the chosen kind" do
+    assert_difference("Account.revenue.count", 1) do
+      post transactions_url, params: { transaction: {
+        src_account_id: accounts(:expense_account).id, dest_account_id: accounts(:asset_account).id,
+        counterpart_kind: "revenue", amount: "5.00", transacted_at: Time.current
+      } }, as: :turbo_stream
+    end
+
+    assert_response :success
+    assert Transaction.order(:id).last.src_account.revenue?
+  end
+
+  test "a rejected create with a counterpart account to be created renders the form" do
+    assert_no_difference([ "Account.count", "Transaction.count" ]) do
+      post transactions_url, params: { transaction: {
+        src_account_id: accounts(:expense_account).id, dest_account_id: accounts(:asset_account).id,
+        counterpart_kind: "revenue", amount: "5.00", transacted_at: ""
+      } }, as: :turbo_stream
+    end
+
+    assert_response :unprocessable_entity
+  end
+
   test "index.json returns every transaction, unpaginated" do
     Transaction::Page.stub(:size, 1) do
       get transactions_url(format: :json)

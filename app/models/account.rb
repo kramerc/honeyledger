@@ -95,6 +95,21 @@ class Account < ApplicationRecord
     scope.first || raise
   end
 
+  # Money spent with and money earned from one party sit in two accounts of the
+  # same name. Returns this party's account of the given kind, unsaved when it
+  # has none yet. The name is unique per kind whatever the currency, so the
+  # result may be in another currency than this account.
+  def counterpart_of_kind(kind)
+    return self if self.kind == kind.to_s
+
+    user.accounts.real.where(kind: kind).find_by("LOWER(name) = LOWER(?)", name) ||
+      Account.new(user: user, name: name, kind: kind, currency: currency)
+  end
+
+  def income_expense?
+    expense? || revenue?
+  end
+
   def balance_sheet?
     asset? || liability? || equity?
   end

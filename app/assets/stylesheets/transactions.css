@@ -524,8 +524,9 @@
     text-align: left;
   }
 
-  /* Hide auto-computed type field — it's not user input */
-  .transactions form .row > div.field-type {
+  /* The type shows only when it is a choice; a transfer's is not user input. */
+  .transactions form .row > div.field-type:not(:has(select:not([hidden]))),
+  .transactions form .row > div.field-type > span {
     display: none;
   }
 
@@ -1179,6 +1180,17 @@
     accent-color: var(--honey-dark);
     cursor: pointer;
   }
+}
+
+/* Type: a select in the indicator's colour. The options themselves stay plain. */
+.transactions form .row select.tx-type { font-weight: 600; }
+.transactions form .row select.tx-type--deposit,
+.transactions form .row select.tx-type--refund { color: var(--color-positive); }
+.transactions form .row select.tx-type--withdrawal,
+.transactions form .row select.tx-type--clawback { color: var(--color-negative); }
+.transactions form .row select.tx-type option {
+  color: var(--bark);
+  font-weight: 400;
 }
 
 /* From and To: text fields with a list behind them (combobox.css), so they

@@ -1023,6 +1023,76 @@ class TransactionTest < ActiveSupport::TestCase
     assert_equal 1_000_000_000_000_000_000_001, transaction.amount_minor
   end
 
+  # counterpart_kind
+
+  test "counterpart_kind posts to the party's existing account of that kind" do
+    expense = accounts(:expense_account)
+    revenue = Account.create!(user: users(:one), currency: currencies(:usd), name: expense.name.upcase, kind: :revenue)
+    transaction = build_counterpart_transaction(src: expense, dest: accounts(:asset_account), kind: "revenue")
+
+    assert_no_difference("Account.count") { transaction.save! }
+
+    assert_equal revenue, transaction.src_account
+    assert_equal(-1000, revenue.reload.balance_minor)
+    assert_equal 0, expense.reload.balance_minor.to_i
+  end
+
+  test "counterpart_kind creates the party's missing account with the transaction" do
+    transaction = build_counterpart_transaction(src: accounts(:asset_account), dest: accounts(:revenue_account), kind: "expense")
+
+    assert_difference("Account.count", 1) { transaction.save! }
+
+    created = transaction.reload.dest_account
+    assert created.expense?
+    assert_equal [ "Revenue Account", currencies(:usd), 1000 ], [ created.name, created.currency, created.balance_minor ]
+  end
+
+  test "counterpart_kind moves a saved transaction and both balances" do
+    transaction = build_counterpart_transaction(src: accounts(:revenue_account), dest: accounts(:asset_account))
+    transaction.save!
+    before = accounts(:revenue_account).reload.balance_minor
+
+    transaction.update!(counterpart_kind: "expense")
+
+    assert transaction.src_account.expense?
+    assert_equal(-1000, transaction.src_account.reload.balance_minor)
+    assert_equal before + 1000, accounts(:revenue_account).reload.balance_minor
+  end
+
+  test "counterpart_kind creates no account when the transaction is rejected" do
+    transaction = build_counterpart_transaction(src: accounts(:revenue_account), dest: accounts(:asset_account), kind: "expense")
+    transaction.transacted_at = nil
+
+    assert_no_difference("Account.count") { assert_not transaction.save }
+  end
+
+  test "counterpart_kind rejects a party whose other account is in another currency" do
+    Account.create!(user: users(:one), currency: currencies(:eur), name: "Expense Account", kind: :revenue)
+    transaction = build_counterpart_transaction(src: accounts(:expense_account), dest: accounts(:asset_account), kind: "revenue")
+
+    2.times { assert_not transaction.valid? }
+    assert_equal [ "Expense Account already has another revenue account, in EUR" ], transaction.errors[:base]
+    assert_equal accounts(:expense_account), transaction.src_account
+  end
+
+  test "counterpart_kind leaves a transfer and someone else's account alone" do
+    transfer = build_counterpart_transaction(src: accounts(:asset_account), dest: accounts(:liability_account), kind: "expense")
+    assert transfer.valid?
+    assert_equal accounts(:liability_account), transfer.dest_account
+
+    foreign = accounts(:expense_account_with_opening_balance)
+    transaction = build_counterpart_transaction(src: foreign, dest: accounts(:asset_account), kind: "revenue")
+    assert_not transaction.valid?
+    assert_equal foreign, transaction.src_account
+  end
+
+  test "counterpart_kind takes only expense or revenue" do
+    transaction = build_counterpart_transaction(src: accounts(:expense_account), dest: accounts(:asset_account), kind: "asset")
+
+    assert_not transaction.valid?
+    assert transaction.errors.of_kind?(:counterpart_kind, :inclusion)
+  end
+
   private
 
     def minor_unit_transaction(**attributes)
@@ -1056,5 +1126,10 @@ class TransactionTest < ActiveSupport::TestCase
       merger = Transaction::Merge.new(leg_a, leg_b, user: users(:one))
       assert merger.call, merger.errors.to_sentence
       [ merger.merged_transaction, leg_a, leg_b ]
+    end
+
+    def build_counterpart_transaction(src:, dest:, kind: nil)
+      Transaction.new(user: users(:one), src_account: src, dest_account: dest, amount_minor: 1000,
+        description: "Counterpart kind", transacted_at: Time.current, counterpart_kind: kind)
     end
 end

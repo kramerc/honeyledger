@@ -149,4 +149,35 @@ class AccountsHelperTest < ActionView::TestCase
     HTML
     assert_dom_equal expected_html, html
   end
+
+  # transaction_account_options_for_select
+
+  test "transaction_account_options_for_select lists a party with both accounts once" do
+    expense = accounts(:expense_account)
+    revenue = Account.create!(user: users(:one), currency: currencies(:usd), name: expense.name, kind: :revenue)
+    listed = [ accounts(:asset_account), revenue, expense, accounts(:revenue_account) ]
+
+    groups = Nokogiri::HTML5.fragment(transaction_account_options_for_select(listed)).css("optgroup")
+    assert_equal [ "Asset", "Expense & revenue" ], groups.map { |group| group["label"] }
+    assert_equal [ [ expense.name, expense.id.to_s, "true" ], [ "Revenue Account", accounts(:revenue_account).id.to_s, "false" ] ],
+      groups.last.css("option").map { |option| [ option.text, option["value"], option["data-expense"] ] }
+
+    # The option stands for whichever of the two the transaction uses.
+    selected = Nokogiri::HTML5.fragment(transaction_account_options_for_select(listed, selected: revenue)).at_css("option[selected]")
+    assert_equal [ revenue.id.to_s, "revenue" ], [ selected["value"], selected["data-kind"] ]
+  end
+
+  test "transaction_account_options_for_select selects the party of an account not saved yet" do
+    unsaved = accounts(:revenue_account).counterpart_of_kind(:expense)
+
+    selected = Nokogiri::HTML5.fragment(transaction_account_options_for_select([ accounts(:revenue_account) ], selected: unsaved)).at_css("option[selected]")
+    assert_equal accounts(:revenue_account).id.to_s, selected["value"]
+  end
+
+  test "transaction_account_options_for_select tells same-named parties apart by currency" do
+    euro = Account.create!(user: users(:one), currency: currencies(:eur), name: "Expense Account", kind: :revenue)
+
+    options = Nokogiri::HTML5.fragment(transaction_account_options_for_select([ accounts(:expense_account), euro ])).css("option")
+    assert_equal [ "Expense Account (USD)", "Expense Account (EUR)" ], options.map(&:text)
+  end
 end

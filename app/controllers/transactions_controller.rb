@@ -366,6 +366,7 @@ class TransactionsController < ApplicationController
         :category_id,
         :src_account_id,
         :dest_account_id,
+        :counterpart_kind,
         :description,
         :amount_minor,
         :amount,
