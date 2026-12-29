@@ -80,6 +80,20 @@ class CsvImportsTest < ApplicationSystemTestCase
     File.delete(fixture_path) if defined?(fixture_path) && File.exist?(fixture_path)
   end
 
+  test "an imported refund shows the Refund type against the merchant's expense account" do
+    csv_import = Csv::Import.new(user: @user, account: @account, state: "parsed")
+    csv_import.file.attach(io: StringIO.new("Date,Description,Amount\n"), filename: "stub.csv", content_type: "text/csv")
+    csv_import.save!
+    csv_import.transactions.create!(row_index: 0, transacted_at: 2.days.ago, description: "Sample Store", amount_minor: -2500, synced_at: Time.current)
+    csv_import.transactions.create!(row_index: 1, transacted_at: 1.day.ago, description: "Sample Store", amount_minor: 662, synced_at: Time.current)
+    Csv::ImportTransactionsJob.perform_now(csv_import.id)
+
+    visit account_transactions_path(@account)
+    assert_selector ".row.show", text: "Sample Store", count: 2
+    assert_selector ".row.show", text: /↑ Refund.*Sample Store/m, count: 1
+    assert_equal 1, @user.accounts.where(name: "Sample Store").count
+  end
+
   test "imports an export with blank lines above the header and a prose footer below the data" do
     fixture_path = Rails.root.join("tmp/test_import_with_footer.csv")
     File.write(fixture_path, <<~CSV)

@@ -1475,6 +1475,155 @@ class Simplefin::ImportTransactionsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "books an inbound row as a refund against the matching expense account" do
+    sf_account, bank_account = create_linked_simplefin_account
+    expense_account = Account.create!(user: @user, currency: @currency, name: "Sample Store", kind: :expense)
+    sf_transaction = Simplefin::Transaction.create!(
+      account: sf_account, remote_id: "refund_1", amount: "6.62", description: "SAMPLE STORE",
+      posted: 1.day.ago, transacted_at: 1.day.ago, pending: false
+    )
+
+    assert_no_difference "Account.count" do
+      Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+    end
+
+    transaction = sf_transaction.ledger_transactions.sole
+    assert_equal expense_account, transaction.src_account
+    assert_equal bank_account, transaction.dest_account
+    assert_equal(-662, expense_account.reload.balance_minor)
+    assert_equal 662, bank_account.reload.balance_minor
+  end
+
+  test "a rule naming a revenue account overrides the refund lookup" do
+    sf_account, bank_account = create_linked_simplefin_account
+    Account.create!(user: @user, currency: @currency, name: "Sample Store", kind: :expense)
+    salary_account = Account.create!(user: @user, currency: @currency, name: "Salary", kind: :revenue)
+    ImportRule.create!(user: @user, account: salary_account, match_pattern: "Sample Store", match_type: :exact)
+    sf_transaction = Simplefin::Transaction.create!(
+      account: sf_account, remote_id: "refund_rule", amount: "100.00", description: "Sample Store",
+      posted: 1.day.ago, transacted_at: 1.day.ago, pending: false
+    )
+
+    Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+
+    assert_equal salary_account, sf_transaction.ledger_transactions.sole.src_account
+  end
+
+  test "an inbound row matching an expense account in another currency goes to a revenue account" do
+    sf_account, bank_account = create_linked_simplefin_account
+    expense_account = Account.create!(user: @user, currency: currencies(:eur), name: "Sample Store", kind: :expense)
+    sf_transaction = Simplefin::Transaction.create!(
+      account: sf_account, remote_id: "refund_currency", amount: "6.62", description: "Sample Store",
+      posted: 1.day.ago, transacted_at: 1.day.ago, pending: false
+    )
+
+    Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+
+    transaction = sf_transaction.ledger_transactions.sole
+    assert transaction.src_account.revenue?
+    assert_equal @currency, transaction.src_account.currency
+    assert_equal @currency, transaction.currency
+    assert_equal 0, expense_account.reload.balance_minor
+  end
+
+  test "a balance sheet rule still merges an inbound transfer leg whose description matches an expense account" do
+    sf_account, bank_account = create_linked_simplefin_account
+    savings_sf_account, savings_account = create_linked_simplefin_account(remote_id: "acc_savings", name: "SF Test Savings")
+    ImportRule.create!(user: @user, account: bank_account, match_pattern: "Internal Transfer", match_type: :exact)
+    # Booked before the rule could pair it, so both legs share one expense account.
+    placeholder = Account.create!(user: @user, currency: @currency, name: "Internal Transfer", kind: :expense)
+    withdrawal = Transaction.create!(
+      user: @user, currency: @currency, src_account: bank_account, dest_account: placeholder,
+      amount_minor: 50000, description: "Internal Transfer", transacted_at: 1.day.ago
+    )
+    inbound = Simplefin::Transaction.create!(
+      account: savings_sf_account, remote_id: "transfer_in", amount: "500.00", description: "Internal Transfer",
+      posted: 1.day.ago, transacted_at: 1.day.ago, pending: false
+    )
+
+    assert_no_difference "Account.count" do
+      Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: savings_sf_account.id)
+    end
+
+    deposit = inbound.ledger_transactions.sole
+    transfer = deposit.merged_into
+    assert_not_nil transfer
+    assert_equal transfer, withdrawal.reload.merged_into
+    assert_equal bank_account, transfer.src_account
+    assert_equal savings_account, transfer.dest_account
+    assert_equal 0, placeholder.reload.balance_minor
+    assert_equal(-50000, bank_account.reload.balance_minor)
+    assert_equal 50000, savings_account.reload.balance_minor
+
+    assert Transaction::Unmerge.new(transfer, user: @user).call
+    assert_equal placeholder, deposit.reload.src_account
+    assert_equal 50000, deposit.amount_minor
+    assert_equal 0, placeholder.reload.balance_minor
+    assert_equal 50000, savings_account.reload.balance_minor
+  end
+
+  test "a balance sheet rule with nothing to merge moves an inbound row off the matching expense account" do
+    sf_account, bank_account = create_linked_simplefin_account
+    credit_card = Account.create!(user: @user, currency: @currency, name: "Credit Card", kind: :liability)
+    expense_account = Account.create!(user: @user, currency: @currency, name: "Card Payment", kind: :expense)
+    ImportRule.create!(user: @user, account: credit_card, match_pattern: "Card Payment", match_type: :exact)
+    sf_transaction = Simplefin::Transaction.create!(
+      account: sf_account, remote_id: "transfer_unmatched", amount: "200.00", description: "Card Payment",
+      posted: 1.day.ago, transacted_at: 1.day.ago, pending: false
+    )
+
+    Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+
+    assert_equal credit_card, sf_transaction.ledger_transactions.sole.src_account
+    assert_equal 0, expense_account.reload.balance_minor
+    assert_equal(-20000, credit_card.reload.balance_minor)
+  end
+
+  test "an inbound leg with no rule is still absorbed into the transfer that already covers it" do
+    sf_account, bank_account = create_linked_simplefin_account
+    savings_account = Account.create!(user: @user, currency: @currency, name: "Savings", kind: :asset)
+    expense_account = Account.create!(user: @user, currency: @currency, name: "Internal Transfer", kind: :expense)
+    Transaction.create!(
+      user: @user, currency: @currency, src_account: savings_account, dest_account: bank_account,
+      amount_minor: 30000, description: "Moved from savings", transacted_at: 1.day.ago
+    )
+    sf_transaction = Simplefin::Transaction.create!(
+      account: sf_account, remote_id: "transfer_absorbed", amount: "300.00", description: "Internal Transfer",
+      posted: 1.day.ago, transacted_at: 1.day.ago, pending: false
+    )
+
+    Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+
+    transfer = sf_transaction.ledger_transactions.sole.merged_into
+    assert_equal savings_account, transfer.src_account
+    assert_equal bank_account, transfer.dest_account
+    assert_equal 0, expense_account.reload.balance_minor
+    assert_equal 30000, bank_account.reload.balance_minor
+  end
+
+  test "a refund already imported from another feed is reconciled, not duplicated" do
+    sf_account, bank_account = create_linked_simplefin_account
+    expense_account = Account.create!(user: @user, currency: @currency, name: "Sample Store", kind: :expense)
+    lf_account = Lunchflow::Account.create!(connection: lunchflow_connections(:one), remote_id: 951, name: "LF Test Checking", currency: "USD", balance: "0")
+    AccountSource.create!(account: bank_account, sourceable: lf_account)
+    lf_transaction = Lunchflow::Transaction.create!(
+      account: lf_account, remote_id: "lf_refund", amount: "6.62", currency: "USD",
+      description: "Sample Store", pending: false, date: 1.day.ago.to_date
+    )
+    Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lf_account.id)
+    sf_transaction = Simplefin::Transaction.create!(
+      account: sf_account, remote_id: "sf_refund", amount: "6.62", description: "Sample Store",
+      posted: 1.day.ago, transacted_at: 1.day.ago, pending: false
+    )
+
+    assert_no_difference "Transaction.count" do
+      Simplefin::ImportTransactionsJob.perform_now(simplefin_account_id: sf_account.id)
+    end
+
+    assert_equal lf_transaction.ledger_transactions.sole, sf_transaction.ledger_transactions.sole
+    assert_equal(-662, expense_account.reload.balance_minor)
+  end
+
   private
 
     def create_linked_simplefin_account(remote_id: "acc_test", name: "SF Test Checking")

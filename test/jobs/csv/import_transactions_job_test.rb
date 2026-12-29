@@ -665,6 +665,49 @@ class Csv::ImportTransactionsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "books an inbound row as a refund against the matching expense account" do
+    expense_account = Account.create!(user: @user, currency: @currency, name: "Sample Store", kind: :expense)
+    csv_import = create_csv_import
+    csv_transaction = csv_import.transactions.create!(
+      row_index: 0, transacted_at: 1.day.ago, description: "SAMPLE STORE", amount_minor: 662, synced_at: Time.current
+    )
+
+    assert_no_difference "Account.count" do
+      Csv::ImportTransactionsJob.perform_now(csv_import.id)
+    end
+
+    transaction = csv_transaction.ledger_transactions.sole
+    assert_equal expense_account, transaction.src_account
+    assert_equal @bank_account, transaction.dest_account
+    assert_equal(-662, expense_account.reload.balance_minor)
+  end
+
+  test "a rule naming a revenue account overrides the refund lookup" do
+    Account.create!(user: @user, currency: @currency, name: "Sample Store", kind: :expense)
+    salary_account = Account.create!(user: @user, currency: @currency, name: "Salary", kind: :revenue)
+    ImportRule.create!(user: @user, account: salary_account, match_pattern: "Sample Store", match_type: :exact)
+    csv_import = create_csv_import
+    csv_transaction = csv_import.transactions.create!(
+      row_index: 0, transacted_at: 1.day.ago, description: "Sample Store", amount_minor: 10000, synced_at: Time.current
+    )
+
+    Csv::ImportTransactionsJob.perform_now(csv_import.id)
+
+    assert_equal salary_account, csv_transaction.ledger_transactions.sole.src_account
+  end
+
+  test "an inbound row with no description is not a refund against the placeholder expense account" do
+    Account.create!(user: @user, currency: @currency, name: "(no description)", kind: :expense)
+    csv_import = create_csv_import
+    csv_transaction = csv_import.transactions.create!(
+      row_index: 0, transacted_at: 1.day.ago, description: "", amount_minor: 662, synced_at: Time.current
+    )
+
+    Csv::ImportTransactionsJob.perform_now(csv_import.id)
+
+    assert csv_transaction.ledger_transactions.sole.src_account.revenue?
+  end
+
   private
 
     # Import a charge through the job, then consolidate it into a BS->BS transfer

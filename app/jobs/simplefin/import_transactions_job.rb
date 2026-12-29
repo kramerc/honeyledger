@@ -22,7 +22,7 @@ class Simplefin::ImportTransactionsJob < ApplicationJob
         ledger_account = simplefin_transaction.account.ledger_accounts.first
         next if ledger_account.nil?
 
-        # Direction is decided once per row and drives reconciliation, kind, and
+        # Direction is decided once per row and drives reconciliation, counterpart, and
         # src/dest assignment below. Normally the sign decides it: a negative amount
         # is a charge (ledger account on src), non-negative is a refund/credit
         # (ledger on dest). One feed signs both legs of an internal transfer
@@ -94,11 +94,10 @@ class Simplefin::ImportTransactionsJob < ApplicationJob
         rule_account = rule&.account
         bs_rule_account = rule_account if rule_account&.balance_sheet?
 
-        kind = ledger_side == :src ? :expense : :revenue
         counterpart = if rule_account && !bs_rule_account
           rule_account
         else
-          Account.find_or_create_for_import(user: user, description: simplefin_transaction.description, kind: kind, currency: ledger_account.currency, skip_rules: true)
+          Account.counterpart_for_import(user: user, description: simplefin_transaction.description, ledger_side: ledger_side, currency: ledger_account.currency)
         end
 
         if ledger_side == :src

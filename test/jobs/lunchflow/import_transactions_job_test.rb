@@ -884,6 +884,40 @@ class Lunchflow::ImportTransactionsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "books an inbound row as a refund against the matching expense account" do
+    lf_account, bank_account = create_linked_lunchflow_account
+    expense_account = Account.create!(user: @user, currency: @currency, name: "Sample Store", kind: :expense)
+    lf_transaction = Lunchflow::Transaction.create!(
+      account: lf_account, remote_id: "refund_1", amount: "6.62", currency: "USD",
+      description: "Aggregator description", merchant: "SAMPLE STORE", pending: false, date: 1.day.ago.to_date
+    )
+
+    assert_no_difference "Account.count" do
+      Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lf_account.id)
+    end
+
+    transaction = lf_transaction.ledger_transactions.sole
+    assert_equal expense_account, transaction.src_account
+    assert_equal bank_account, transaction.dest_account
+    assert_equal(-662, expense_account.reload.balance_minor)
+    assert_equal 662, bank_account.reload.balance_minor
+  end
+
+  test "a rule naming a revenue account overrides the refund lookup" do
+    lf_account, bank_account = create_linked_lunchflow_account
+    Account.create!(user: @user, currency: @currency, name: "Sample Store", kind: :expense)
+    salary_account = Account.create!(user: @user, currency: @currency, name: "Salary", kind: :revenue)
+    ImportRule.create!(user: @user, account: salary_account, match_pattern: "Sample Store", match_type: :exact)
+    lf_transaction = Lunchflow::Transaction.create!(
+      account: lf_account, remote_id: "refund_rule", amount: "100.00", currency: "USD",
+      description: "Aggregator description", merchant: "Sample Store", pending: false, date: 1.day.ago.to_date
+    )
+
+    Lunchflow::ImportTransactionsJob.perform_now(lunchflow_account_id: lf_account.id)
+
+    assert_equal salary_account, lf_transaction.ledger_transactions.sole.src_account
+  end
+
   private
 
     def create_linked_lunchflow_account(remote_id: 901, name: "LF Test Checking")

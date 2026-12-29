@@ -200,6 +200,63 @@ class AccountTest < ActiveSupport::TestCase
     assert_equal "  Multiple   Spaces   Store  ", account.name
   end
 
+  test "counterpart_for_import returns the same-named expense account for money coming in, whatever the case" do
+    user = users(:one)
+    expense = user.accounts.create!(name: "Sample Store", kind: :expense, currency: currencies(:usd))
+
+    assert_no_difference "Account.count" do
+      assert_equal expense, Account.counterpart_for_import(user: user, description: "SAMPLE STORE", ledger_side: :dest, currency: currencies(:usd))
+    end
+  end
+
+  test "counterpart_for_import prefers the expense account when a revenue account has the same name" do
+    user = users(:one)
+    user.accounts.create!(name: "Sample Store", kind: :revenue, currency: currencies(:usd))
+    expense = user.accounts.create!(name: "Sample Store", kind: :expense, currency: currencies(:usd))
+
+    assert_equal expense, Account.counterpart_for_import(user: user, description: "Sample Store", ledger_side: :dest, currency: currencies(:usd))
+  end
+
+  test "counterpart_for_import uses, then creates, a revenue account when no expense account matches" do
+    user = users(:one)
+    users(:two).accounts.create!(name: "Sample Employer", kind: :expense, currency: currencies(:usd))
+
+    created = nil
+    assert_difference "Account.count", 1 do
+      created = Account.counterpart_for_import(user: user, description: "Sample Employer", ledger_side: :dest, currency: currencies(:usd))
+    end
+    assert created.revenue?
+    assert_equal user, created.user
+    assert_no_difference "Account.count" do
+      assert_equal created, Account.counterpart_for_import(user: user, description: "Sample Employer", ledger_side: :dest, currency: currencies(:usd))
+    end
+  end
+
+  test "counterpart_for_import passes over an expense account in another currency" do
+    user = users(:one)
+    user.accounts.create!(name: "Sample Store", kind: :expense, currency: currencies(:eur))
+
+    counterpart = Account.counterpart_for_import(user: user, description: "Sample Store", ledger_side: :dest, currency: currencies(:usd))
+    assert counterpart.revenue?
+    assert_equal currencies(:usd), counterpart.currency
+  end
+
+  test "counterpart_for_import passes over the virtual opening balance account" do
+    user = users(:one)
+    virtual = Account.opening_balance_for(user: user, kind: :expense)
+    virtual.update_columns(currency_id: currencies(:usd).id)
+    revenue = Account.opening_balance_for(user: user, kind: :revenue)
+
+    assert_equal revenue, Account.counterpart_for_import(user: user, description: "Opening Balance", ledger_side: :dest, currency: currencies(:usd))
+  end
+
+  test "counterpart_for_import never sends money going out to a revenue account" do
+    user = users(:one)
+    user.accounts.create!(name: "Sample Employer", kind: :revenue, currency: currencies(:usd))
+
+    assert Account.counterpart_for_import(user: user, description: "Sample Employer", ledger_side: :src, currency: currencies(:usd)).expense?
+  end
+
   test "reset_balance recalculates balance from sum of transactions" do
     account = accounts(:asset_account)
     deposits = Transaction.where(dest_account: account).sum(:amount_minor)
