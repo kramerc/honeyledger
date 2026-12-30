@@ -145,7 +145,7 @@ GEM
       multi_xml (>= 0.5.2)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (2.3.1)
+    image_processing (2.3.3)
     importmap-rails (2.2.3)
       actionpack (>= 6.0.0)
       activesupport (>= 6.0.0)
@@ -466,7 +466,7 @@ DEPENDENCIES
   dotenv
   hotwire-livereload (~> 2.1)
   httparty
-  image_processing (~> 2.2)
+  image_processing (~> 2.3)
   importmap-rails
   jbuilder
   kamal
@@ -548,7 +548,7 @@ CHECKSUMS
   hotwire-livereload (2.1.2) sha256=3f0d1631d96b0f3e903fd901e9f81b9f97523202b49d2f1973cb9707c85bd7da
   httparty (0.25.1) sha256=354f84b766f9a3e077d64fc8b61a71c88e7c8a890eac4178d30d3269458c1dc5
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
-  image_processing (2.3.1) sha256=e945d18561dfef020ab4e8c1b672bd682642581313605db91332b95f2c7d5f74
+  image_processing (2.3.3) sha256=e456dda404c1399592065a7bff5a81498e10a992add7b9b52b5938ba0806c54e
   importmap-rails (2.2.3) sha256=7101be2a4dc97cf1558fb8f573a718404c5f6bcfe94f304bf1f39e444feeb16a
   io-console (0.9.6) sha256=1df4aee1622ab6666cd0a5ae5ad9ccc77bddd32d6c3a325fa452011ef1e4b9c1
   irb (1.19.0) sha256=55ee56acbdd6c9fe06a2e6909f46a24e5c41f45f16906bab04e8049cf46f1d27
