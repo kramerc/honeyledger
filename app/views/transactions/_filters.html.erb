@@ -1,0 +1,29 @@
+<%= form_with url: transactions_page_path(account: @account, show_excluded: false, search: nil),
+      method: :get, role: "search", class: "list-filter transaction-filters",
+      data: { controller: "disclosure", disclosure_open_class: "filters-open",
+              turbo_frame: "transactions", turbo_action: "advance",
+              action: "submit->transactions--search#stop" } do %>
+  <%= hidden_field_tag :show_excluded, 1 if @show_excluded %>
+  <%= search_field_tag :q, @search_params[:q], placeholder: "Search transactions", aria: { label: "Search transactions" },
+        autocomplete: "off", data: { transactions__search_target: "input",
+          action: "input->transactions--search#schedule keydown.esc->transactions--search#clear" } %>
+  <button type="button" class="button" aria-expanded="false" aria-controls="transaction-filter-panel"
+          data-disclosure-target="button" data-action="disclosure#toggle">Filters</button>
+  <%= link_to (@show_excluded ? "Hide excluded transactions" : "Show excluded transactions"),
+        transactions_page_path(account: @account, show_excluded: !@show_excluded),
+        data: { transactions__search_target: "toggle" } %>
+  <div id="transaction-filter-panel">
+    <label>Date preset
+      <%= select_tag :period, options_for_select(Transaction::DateFilter::PRESETS.invert, @search_params[:period]),
+            include_blank: "None", class: "table-select", data: { action: "transactions--search#choosePeriod" } %>
+    </label>
+    <label>Start date
+      <%= date_field_tag :from_date, @search_params[:from_date], data: { action: "input->transactions--search#customDates" } %>
+    </label>
+    <label>End date
+      <%= date_field_tag :to_date, @search_params[:to_date], data: { action: "input->transactions--search#customDates" } %>
+    </label>
+    <button type="submit" class="button button--primary">Apply filters</button>
+  </div>
+  <div class="active-filters" data-transactions--search-target="active" aria-live="polite"></div>
+<% end %>

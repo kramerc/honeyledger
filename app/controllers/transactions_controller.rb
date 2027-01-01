@@ -354,7 +354,9 @@ class TransactionsController < ApplicationController
     end
 
     def set_search_query
-      @query = params[:q].presence if params[:q].is_a?(String)
+      @date_filter = Transaction::DateFilter.new(params)
+      @search_params = @date_filter.params.dup
+      @search_params[:q] = params[:q] if params[:q].is_a?(String) && params[:q].present?
     end
 
     def bulk_transaction_ids
@@ -387,7 +389,7 @@ class TransactionsController < ApplicationController
     # anchored inside this same scope, or they target a DOM id that isn't on the
     # page and Turbo drops them silently.
     def visible_transactions(show_excluded:)
-      scope = Transaction::Search.call(current_user, @query).unmerged
+      scope = @date_filter.apply(Transaction::Search.call(current_user, @search_params[:q])).unmerged
       scope = scope.unexcluded unless show_excluded
       if @account
         scope = scope.where(src_account_id: @account.id).or(scope.where(dest_account_id: @account.id))

@@ -19,6 +19,14 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "date ranges respond to frame requests on both lists, including invalid ranges" do
+    headers = { "Turbo-Frame" => "transactions" }
+    get transactions_url(period: "last_month"), headers: headers
+    assert_response :success
+    get account_transactions_url(accounts(:asset_account), q: "Grocery", from_date: "2025-02-30"), headers: headers
+    assert_response :success
+  end
+
   test "a later page answers its lazy frame without the layout" do
     cursor = Transaction::Page::Cursor.after(@transaction)
     frame_id = "#{TransactionsController::PAGE_FRAME_PREFIX}#{@transaction.id}"

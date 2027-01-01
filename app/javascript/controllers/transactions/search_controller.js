@@ -1,11 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
 
+const filterNames = ["q", "period", "from_date", "to_date"]
+
 export default class extends Controller {
-  static targets = ["input", "toggle"]
+  static targets = ["input", "toggle", "conditions", "active"]
 
   connect() {
     // A history snapshot can contain the text typed just before navigation.
-    this.inputTarget.value = this.query
+    const applied = this.applied
+    for (const name of filterNames) this.fields[name].value = applied[name] || ""
     this.loaded()
   }
 
@@ -13,8 +16,33 @@ export default class extends Controller {
     this.stop()
   }
 
-  get query() {
-    return new URLSearchParams(location.search).get("q") || ""
+  get fields() {
+    return this.inputTarget.form.elements
+  }
+
+  get applied() {
+    return JSON.parse(this.conditionsTarget.dataset.params)
+  }
+
+  choosePeriod() {
+    this.fields.from_date.value = ""
+    this.fields.to_date.value = ""
+  }
+
+  customDates() {
+    this.fields.period.value = ""
+  }
+
+  clearDates() {
+    this.choosePeriod()
+    this.customDates()
+    this.inputTarget.form.requestSubmit()
+  }
+
+  clearAll(event) {
+    this.choosePeriod()
+    this.customDates()
+    this.clear(event)
   }
 
   focus(event) {
@@ -48,15 +76,17 @@ export default class extends Controller {
     const data = event.formData
     if (event.target === this.inputTarget.form) {
       const query = this.inputTarget.value.trim()
-      if (query) data.set("q", query)
-      else data.delete("q")
-    } else if (this.query) {
-      data.set("q", this.query)
+      data.set("q", query)
+      for (const name of filterNames) {
+        if (!data.get(name)) data.delete(name)
+      }
+    } else {
+      for (const [name, value] of Object.entries(this.applied)) data.set(name, value)
     }
   }
 
   // Different searches share row IDs and the end marker. Turbo waits for
-  // a repaint after this event, so check the URL when the action actually
+  // a repaint after this event, so check the applied filters when the action actually
   // runs. The composer and unrelated streams still render normally.
   guardRow(event) {
     const { newStream, render } = event.detail
@@ -65,14 +95,18 @@ export default class extends Controller {
     if (query === undefined) return
 
     event.detail.render = stream => {
-      if (query === this.query) return render(stream)
+      if (query === this.conditionsTarget.dataset.params) return render(stream)
     }
   }
 
   loaded() {
     const url = new URL(this.toggleTarget.href)
-    if (this.query) url.searchParams.set("q", this.query)
-    else url.searchParams.delete("q")
+    const applied = this.applied
+    this.activeTarget.replaceChildren(this.conditionsTarget.content.cloneNode(true))
+    for (const name of filterNames) {
+      if (applied[name]) url.searchParams.set(name, applied[name])
+      else url.searchParams.delete(name)
+    }
     this.toggleTarget.href = url
   }
 }
