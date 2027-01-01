@@ -39,7 +39,7 @@
   grid-template-columns:
     32px                      /* Select */
     minmax(160px, 2fr)        /* Date */
-    minmax(90px,  1.2fr)      /* Type */
+    minmax(112px, 1.2fr)      /* Type */
     minmax(80px,  2fr)        /* Description */
     minmax(90px,  1.5fr)      /* From */
     minmax(90px,  1.5fr)      /* To */
@@ -59,7 +59,7 @@
     grid-template-columns:
       32px                      /* Select */
       minmax(160px, 2fr)        /* Date */
-      minmax(90px,  1.2fr)      /* Type */
+      minmax(112px, 1.2fr)      /* Type */
                                 /* Description — hidden */
       minmax(90px,  1.5fr)      /* From */
       minmax(90px,  1.5fr)      /* To */
@@ -144,7 +144,9 @@
    actions cell holds Save and Cancel, styled with the form below. */
 
 /* Transaction type badges */
-.tx-type { font-size: 0.8rem; font-weight: 600; }
+/* The arrow and its word stay on one line; the Type column's minimum width
+   fits the longest, "↓ Withdrawal". */
+.tx-type { font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
 .tx-type--deposit    { color: var(--color-positive); }
 .tx-type--refund     { color: var(--color-positive); }
 .tx-type--withdrawal { color: var(--color-negative); }
