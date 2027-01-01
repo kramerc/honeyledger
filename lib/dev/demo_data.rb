@@ -6,7 +6,8 @@
 # within the last few days: only its dates move with the clock, while the
 # descriptions, amounts, row counts, and balances are always the same.
 #
-# In lib/dev, so it is never autoloaded; the rake task requires it.
+# In lib/dev, so it is never autoloaded; the rake task and the login page's helper
+# require it.
 class DemoData
   class Error < StandardError; end
 
@@ -52,6 +53,12 @@ class DemoData
         new(now: now).build
       end
     end
+  end
+
+  # The demo user's login, or nil when there is none: not seeded, or the email
+  # belongs to someone who signed up with it.
+  def self.credentials
+    { email: EMAIL, password: PASSWORD } if User.exists?(email: EMAIL, webauthn_id: WEBAUTHN_ID)
   end
 
   # Ordered so that nothing still references a row when it goes. User#destroy
