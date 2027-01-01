@@ -1,0 +1,10 @@
+<%= form_with model: search, class: "list-filter" do |form| %>
+  <% if search.new_record? %>
+    <% search.criteria.each do |key, value| %>
+      <%= hidden_field_tag key, value, id: nil %>
+    <% end %>
+  <% end %>
+  <%= form.label :name, "Search name" %>
+  <%= form.text_field :name, required: true, maxlength: 100 %>
+  <%= form.button search.new_record? ? "Save search" : "Rename search", class: "button button--primary" %>
+<% end %>

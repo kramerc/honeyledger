@@ -22,6 +22,7 @@ class User < ApplicationRecord
   has_many :import_rules, dependent: :destroy
   has_many :categories, dependent: :destroy
   has_many :transactions, dependent: :destroy
+  has_many :saved_searches, dependent: :destroy
 
   has_one :simplefin_connection, class_name: "Simplefin::Connection", dependent: :destroy
   has_many :simplefin_accounts, class_name: "Simplefin::Account", through: :simplefin_connection, source: :accounts

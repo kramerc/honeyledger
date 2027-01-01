@@ -1,0 +1,8 @@
+<% title = @saved_search.new_record? ? "Save search" : "Rename search" %>
+<% content_for :title, title %>
+<h1><%= title %></h1>
+<% if @saved_search.errors.any? %>
+  <div class="error-panel"><%= @saved_search.errors.full_messages.to_sentence %></div>
+<% end %>
+<%= render "form", search: @saved_search %>
+<%= link_to "Cancel", saved_searches_path %>

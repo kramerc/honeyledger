@@ -14,4 +14,4 @@ Rails.application.config.filter_parameters += [
 Rails.application.config.filter_parameters += [ /\Aidentifier\z/ ]
 
 # A transaction search can contain private ledger text.
-Rails.application.config.filter_parameters += [ /\Aq\z/ ]
+Rails.application.config.filter_parameters += [ /\Aq\z/, /\Acriteria\z/ ]

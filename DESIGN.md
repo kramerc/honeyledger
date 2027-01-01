@@ -166,6 +166,7 @@ From and To in the transaction form are text fields that filter a grouped list (
 - Use the shared `.list-filter` search field above both transaction lists. It fills the line on phones. Keep the excluded-transactions link alongside it on wider screens.
 - Search the full ledger within the current account and visibility settings. Match a literal phrase in the description, either account name or category, ignoring case.
 - Typing pauses for 300 ms before submitting. Enter submits immediately, / focuses the field outside editors, and Escape clears it. Refreshing results clears bulk selection and keeps the new-transaction draft in place.
+- Below the search field, expand Saved searches to name the applied search or view the saved list. Opening a saved search starts at the newest matching transactions. If its account is gone, stay on the saved list and explain why.
 
 ### Accounts list: filter and combine
 
