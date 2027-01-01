@@ -19,9 +19,13 @@ runs:
         CACHE_HIT: ${{ steps.packages.outputs.cache-hit }}
       run: |
         archives="$RUNNER_TEMP/apt-archives"
-        # Local archives include dependencies, so a hit needs no package indexes.
-        if [[ "$CACHE_HIT" == true ]] && sudo apt-get install --no-install-recommends -y "$archives"/*.deb; then
-          exit 0
+        # With the runner's indexes, APT can fetch the same versions from a
+        # mirror even when given local files. Only expose the cached packages.
+        if [[ "$CACHE_HIT" == true ]]; then
+          empty_lists=$(mktemp -d)
+          if sudo apt-get -o Dir::State::lists="$empty_lists" install --no-install-recommends -y "$archives"/*.deb; then
+            exit 0
+          fi
         fi
 
         mkdir -p "$archives"
