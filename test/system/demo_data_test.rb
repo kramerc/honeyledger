@@ -4,6 +4,18 @@ require_relative "../test_helpers/demo_data_test_helper"
 class DemoDataSystemTest < ApplicationSystemTestCase
   include DemoDataTestHelper
 
+  test "the login page is prefilled with the demo login in development" do
+    seed_demo_data
+
+    Rails.stub(:env, "development".inquiry) do
+      visit new_session_path
+      assert_field "Email", with: DemoData::EMAIL
+      assert_field "Password", with: DemoData::PASSWORD
+      click_button "Log in"
+      assert_current_path dashboard_path
+    end
+  end
+
   test "the demo user logs in and sees positions on the brokerage account page" do
     user = seed_demo_data
     sign_in_through_form(user)

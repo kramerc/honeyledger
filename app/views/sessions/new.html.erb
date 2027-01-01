@@ -1,14 +1,15 @@
 <h1>Log in</h1>
 
+<% defaults = login_form_defaults %>
 <%= form_with url: session_path do |form| %>
   <div>
     <%= form.label :email, style: "display: block" %>
-    <%= form.email_field :email, required: true, autofocus: true, autocomplete: "username webauthn", value: params[:email] %>
+    <%= form.email_field :email, required: true, autofocus: true, autocomplete: "username webauthn", value: defaults[:email] %>
   </div>
 
   <div>
     <%= form.label :password, style: "display: block" %>
-    <%= form.password_field :password, required: true, autocomplete: "current-password" %>
+    <%= form.password_field :password, required: true, autocomplete: "current-password", value: defaults[:password] %>
   </div>
 
   <div>
