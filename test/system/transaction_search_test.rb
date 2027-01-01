@@ -1,0 +1,97 @@
+require "application_system_test_case"
+
+class TransactionSearchTest < ApplicationSystemTestCase
+  setup do
+    sign_in_as(users(:one))
+  end
+
+  test "typing filters the full list, resets selection and preserves a draft" do
+    visit transactions_path
+    fill_in "transaction[description]", with: "Draft / payment"
+    find("#transaction_#{transactions(:one).id} .selection-checkbox").click
+    assert_text "1 transaction selected"
+    find("body").send_keys("/")
+    assert_selector "input[name=q]:focus"
+    find_field("Search transactions").send_keys("gro", :backspace, :backspace, :backspace, "salary")
+    assert_current_path transactions_path(q: "salary")
+    assert_text "Salary Deposit"
+    assert_no_text "Grocery Store"
+    assert_no_text "1 transaction selected"
+    assert_field "transaction[description]", with: "Draft / payment"
+    assert_selector "a[href*='show_excluded=1'][href*='q=salary']", text: "Show excluded transactions"
+
+    find_field("Search transactions").send_keys(:escape)
+    assert_current_path transactions_path
+    assert_text "Grocery Store"
+    assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
+    page.go_back
+    assert_current_path transactions_path(q: "salary")
+    assert_no_text "Grocery Store"
+    assert_field "Search transactions", with: "salary"
+  end
+
+  test "editing the only match removes it and clearing keeps the account" do
+    account = accounts(:asset_account)
+    visit account_transactions_path(account)
+    fill_in "Search transactions", with: "Grocery"
+    find_field("Search transactions").send_keys(:enter)
+    assert_current_path account_transactions_path(account, q: "Grocery")
+    within("#transaction_#{transactions(:one).id}") do
+      find(".selection-checkbox").click
+      find(".description-cell .cell-edit").click
+      fill_in "transaction[description]", with: "Renamed payment"
+      click_button "Save"
+    end
+    assert_text "No matching transactions"
+    assert_no_text "1 transaction selected"
+    click_link "Clear search"
+    assert_current_path account_transactions_path(account)
+    assert_text "Renamed payment"
+  end
+
+  test "created rows only enter a matching search and keep their sort position" do
+    visit transactions_path(q: "Grocery")
+    [ "Other payment", "Grocery purchase" ].each do |description|
+      fill_in "transaction[description]", with: description
+      pick_account accounts(:asset_account).name, from: "From"
+      pick_account accounts(:expense_account).name, from: "To"
+      fill_in "transaction[amount]", with: "12.34"
+      click_button "Create"
+      assert_field "transaction[description]", with: ""
+    end
+
+    assert_selector "#transactions .transaction", count: 2
+    assert_equal [ "Grocery purchase", "Grocery Store" ], all("#transactions .description-cell").map(&:text)
+  end
+
+  test "a bulk merge removes the originals and only shows a matching result" do
+    transactions(:one).update!(description: "Pair out")
+    transactions(:two).update!(description: "Pair in", dest_account: accounts(:linked_asset),
+      amount_minor: transactions(:one).amount_minor)
+    visit transactions_path(q: "Pair")
+    all("#transactions .selection-checkbox", count: 2).each(&:click)
+    click_button "Merge into Transfer"
+    fill_in "merge_description", with: "Internal movement"
+    click_button "Confirm Merge"
+    assert_text "No matching transactions"
+    click_link "Clear search"
+    assert_text "Internal movement"
+    assert_no_text "Pair out"
+  end
+
+  test "phone search retains the excluded setting across lazy pages and clearing" do
+    resize_viewport(390, 700)
+    transactions(:two).update_columns(excluded_at: Time.current)
+    Transaction::Page.stub(:size, 1) do
+      visit transactions_path(q: "Asset Account", show_excluded: 1)
+      assert_text "Grocery Store"
+      assert_text "Salary Deposit"
+      assert page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
+      fill_in "Search transactions", with: "unmatched"
+      assert_text "No matching transactions"
+      click_link "Clear search"
+      assert_current_path transactions_path(show_excluded: 1)
+      assert_text "Salary Deposit"
+    end
+  end
+end

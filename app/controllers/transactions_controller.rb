@@ -2,7 +2,7 @@ class TransactionsController < ApplicationController
   # The prefix of the lazy frame that loads the next page (transactions/_page).
   PAGE_FRAME_PREFIX = "transactions_page_"
 
-  before_action :set_filter_account
+  before_action :set_filter_account, :set_search_query
   before_action :set_standalone
   before_action :set_transaction, only: %i[ show edit update destroy ]
   before_action :set_form_collections, only: %i[ new create edit update show ]
@@ -21,9 +21,11 @@ class TransactionsController < ApplicationController
         @transactions = page.transactions
         @next_cursor = page.next_cursor
 
-        # A later page, requested by the lazy frame at the foot of the list:
-        # only the rows and the next frame, without the form or the layout.
-        if page_frame_request?
+        # A search replaces the results frame. Scrolling replaces only the
+        # lazy frame at the bottom. Neither needs the composer collections.
+        if turbo_frame_request? && request.headers["Turbo-Frame"] == "transactions"
+          render partial: "results", layout: false
+        elsif page_frame_request?
           render partial: "page", layout: false, locals: {
             frame_id: request.headers["Turbo-Frame"],
             transactions: @transactions,
@@ -351,6 +353,10 @@ class TransactionsController < ApplicationController
       @standalone = action_name == "show" || params[:standalone] == "1"
     end
 
+    def set_search_query
+      @query = params[:q].presence if params[:q].is_a?(String)
+    end
+
     def bulk_transaction_ids
       Array(params[:transaction_ids]).uniq
     end
@@ -381,7 +387,7 @@ class TransactionsController < ApplicationController
     # anchored inside this same scope, or they target a DOM id that isn't on the
     # page and Turbo drops them silently.
     def visible_transactions(show_excluded:)
-      scope = current_user.transactions.unmerged
+      scope = Transaction::Search.call(current_user, @query).unmerged
       scope = scope.unexcluded unless show_excluded
       if @account
         scope = scope.where(src_account_id: @account.id).or(scope.where(dest_account_id: @account.id))
@@ -412,7 +418,7 @@ class TransactionsController < ApplicationController
 
     def show_excluded?
       referer = request.referer
-      referer.present? && URI.parse(referer).query&.include?("show_excluded=1")
+      referer.present? && Rack::Utils.parse_query(URI.parse(referer).query)["show_excluded"] == "1"
     rescue URI::InvalidURIError
       false
     end

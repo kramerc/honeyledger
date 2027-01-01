@@ -161,6 +161,12 @@ From and To in the transaction form are text fields that filter a grouped list (
 - Accounts the other side rules out stay listed at half opacity and can't be picked.
 - The list is a popover in the menu's style (`--cream`, `--divider` border, 8px radius, soft shadow), at least as wide as the field and up to 360px, where names wrap instead of truncating. The highlighted option has a `--honey-light` tint and a 3px `--honey-dark` bar; the current account is weight 600. The controller places it, above the field when there is more room there, in the same task that shows it.
 
+### Transaction search
+
+- Use the shared `.list-filter` search field above both transaction lists. It fills the line on phones. Keep the excluded-transactions link alongside it on wider screens.
+- Search the full ledger within the current account and visibility settings. Match a literal phrase in the description, either account name or category, ignoring case.
+- Typing pauses for 300 ms before submitting. Enter submits immediately, / focuses the field outside editors, and Escape clears it. Refreshing results clears bulk selection and keeps the new-transaction draft in place.
+
 ### Accounts list: filter and combine
 
 - **Filter:** a search field above the list, matching like the account picker (every word, any order, ignoring case and accents). Groups with no match are hidden. While it has text, a secondary button beside it selects or deselects every expense and revenue account shown.

@@ -1290,3 +1290,8 @@
     display: none;
   }
 }
+
+/* Streamed inserts and removals can change the empty state after a search. */
+#transactions:has(.transaction, .transactions-loading) .transaction-search-empty {
+  display: none;
+}

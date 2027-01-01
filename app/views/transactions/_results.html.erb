@@ -1,0 +1,11 @@
+<%= turbo_frame_tag :transactions,
+      data: { action: "turbo:frame-load->transactions--search#loaded:self turbo:before-frame-render->transactions--selection#cancel:self" } do %>
+  <%= render "page", transactions: @transactions, next_cursor: @next_cursor %>
+  <% if @query %>
+    <div class="empty-state transaction-search-empty" role="status">
+      No matching transactions.
+      <%= link_to "Clear search", transactions_page_path(account: @account, show_excluded: @show_excluded, search: nil),
+            data: { action: "transactions--search#clear" } %>
+    </div>
+  <% end %>
+<% end %>

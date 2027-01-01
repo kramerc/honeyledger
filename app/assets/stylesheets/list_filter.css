@@ -1,0 +1,36 @@
+.list-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.list-filter input {
+  flex: 0 1 320px;
+  min-width: 0;
+  padding: 6px 8px;
+  background-color: var(--cream);
+  color: var(--bark);
+  border: 1px solid var(--divider);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.list-filter input:hover {
+  border-color: var(--honey);
+}
+
+.list-filter input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+@media (max-width: 767px) {
+  /* 1rem keeps iOS from zooming on focus */
+  .list-filter input {
+    flex: 1 1 100%;
+    font-size: 1rem;
+  }
+}
