@@ -5,6 +5,35 @@ class TransactionSearchTest < ApplicationSystemTestCase
     sign_in_as(users(:one))
   end
 
+  test "the summary includes unloaded pages and keeps currencies separate" do
+    transactions(:two).update_columns(currency_id: currencies(:eth).id, amount_minor: 10**20 + 1)
+    resize_viewport(390, 260)
+    Transaction::Page.stub(:size, 1) do
+      visit transactions_path(q: "Asset Account")
+      assert_no_text "Salary Deposit", wait: 0
+      within("#transaction_search_summary") do
+        assert_text "2 matches"
+        assert_text "Gross ledger amounts"
+        assert_text "Ξ100.000000000000000001 ETH (1)"
+        assert_text "$50.00 USD (1)"
+      end
+      assert page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")
+    end
+  end
+
+  test "changing an amount and deleting through the row menu refresh the same summary" do
+    visit transactions_path(q: "Grocery")
+    within("#transaction_#{transactions(:one).id}") do
+      find(".description-cell .cell-edit").click
+      fill_in "transaction[amount]", with: "20.01"
+      click_button "Save"
+    end
+    assert_selector "#transaction_search_summary", text: "$20.01 USD"
+    find("button[aria-label='Transaction actions']").click
+    accept_confirm("Delete this transaction?") { click_link "Delete" }
+    assert_selector "#transaction_search_summary", exact_text: "0 matches"
+  end
+
   test "typing filters the full list, resets selection and preserves a draft" do
     visit transactions_path
     fill_in "transaction[description]", with: "Draft / payment"
@@ -36,6 +65,7 @@ class TransactionSearchTest < ApplicationSystemTestCase
     fill_in "Search transactions", with: "Grocery"
     find_field("Search transactions").send_keys(:enter)
     assert_current_path account_transactions_path(account, q: "Grocery")
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "1 match Gross ledger amounts $50.00 USD"
     within("#transaction_#{transactions(:one).id}") do
       find(".selection-checkbox").click
       find(".description-cell .cell-edit").click
@@ -43,10 +73,12 @@ class TransactionSearchTest < ApplicationSystemTestCase
       click_button "Save"
     end
     assert_text "No matching transactions"
+    assert_selector "#transaction_search_summary", exact_text: "0 matches"
     assert_no_text "1 transaction selected"
     click_link "Clear search"
     assert_current_path account_transactions_path(account)
     assert_text "Renamed payment"
+    assert_no_selector "#transaction_search_summary"
   end
 
   test "a delayed create cannot insert into a different search" do
@@ -91,6 +123,7 @@ class TransactionSearchTest < ApplicationSystemTestCase
       assert_field "transaction[description]", with: ""
     end
 
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "2 matches Gross ledger amounts $62.34 USD"
     assert_selector "#transactions .transaction", count: 2
     assert_equal [ "Grocery purchase", "Grocery Store" ], all("#transactions .description-cell").map(&:text)
   end
@@ -105,6 +138,7 @@ class TransactionSearchTest < ApplicationSystemTestCase
     fill_in "merge_description", with: "Internal movement"
     click_button "Confirm Merge"
     assert_text "No matching transactions"
+    assert_selector "#transaction_search_summary", exact_text: "0 matches"
     click_link "Clear search"
     assert_text "Internal movement"
     assert_no_text "Pair out"

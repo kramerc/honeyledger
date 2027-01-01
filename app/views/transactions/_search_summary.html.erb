@@ -1,0 +1,11 @@
+<%= turbo_frame_tag :transaction_search_summary, class: "transaction-search-summary", role: "status",
+      data: { controller: "transactions--summary", action: "turbo:submit-end@document->transactions--summary#refresh",
+              url: transactions_page_path(account: @account, show_excluded: @show_excluded) } do %>
+  <strong><%= pluralize(@summary.sum(&:count), "match", plural: "matches") %></strong>
+  <% if @summary.any? %>
+    <span>Gross ledger amounts</span>
+    <% @summary.each do |total| %>
+      <span><%= amount_to_currency(total.amount_minor, total.currency) %> <%= total.currency.code %><%= " (#{total.count})" if @summary.many? %></span>
+    <% end %>
+  <% end %>
+<% end %>
