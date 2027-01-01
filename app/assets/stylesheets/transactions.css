@@ -789,7 +789,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   z-index: 100;
 }
 
@@ -816,6 +817,9 @@
   left: 0;
   right: 0;
   z-index: 101;
+  /* Leaves some of the list in view, except on a very short window */
+  max-height: max(60dvh, 100dvh - var(--header-height) - 120px);
+  overflow-y: auto;
   background-color: var(--cream);
   border-top: 2px solid var(--honey);
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.1);
@@ -891,7 +895,8 @@
 }
 
 .selection-confirmation__option input {
-  margin-top: 3px;
+  margin: 3px 0 0;
+  accent-color: var(--honey-dark);
   flex-shrink: 0;
 }
 

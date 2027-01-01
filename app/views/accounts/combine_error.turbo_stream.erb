@@ -1,0 +1,9 @@
+<%= turbo_stream.update "combine_errors" do %>
+  <div class="error-panel" role="alert">
+    <ul>
+      <% @combine_errors.each do |error| %>
+        <li><%= error %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

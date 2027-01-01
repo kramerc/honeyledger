@@ -161,6 +161,12 @@ From and To in the transaction form are text fields that filter a grouped list (
 - Accounts the other side rules out stay listed at half opacity and can't be picked.
 - The list is a popover in the menu's style (`--cream`, `--divider` border, 8px radius, soft shadow), at least as wide as the field and up to 360px, where names wrap instead of truncating. The highlighted option has a `--honey-light` tint and a 3px `--honey-dark` bar; the current account is weight 600. The controller places it, above the field when there is more room there, in the same task that shows it.
 
+### Accounts list: filter and combine
+
+- **Filter:** a search field above the list, matching like the account picker (every word, any order, ignoring case and accents). Groups with no match are hidden. While it has text, a secondary button beside it selects or deselects every expense and revenue account shown.
+- **Selection:** checked accounts stay checked while the filter hides them, and the count says how many are hidden. The bar and panels (`.selection-bar`, `.selection-confirmation`, shared with the transactions table) are fixed to the bottom of the window. A tall panel scrolls inside itself so some of the list stays in view, and the accounts page leaves room below its last row for whichever is open.
+- **Combine panel:** Name, Money in (only when both kinds are selected), and Use for future imports, then a `--honey-pale` box that states the outcome before the primary button. It follows the selection while open, and suggested text stops updating once the user edits it. An error from the server appears in the panel, so the selection isn't lost.
+
 ### Type indicator and badges
 
 - **Transaction type** (`.tx-type`): coloured text, not a pill: an arrow and a word ("↓ Withdrawal", "↑ Deposit", "⇄ Transfer") at `0.8rem`, weight 600, with no background or border. Deposits and refunds use `--color-positive`, withdrawals and clawbacks `--color-negative`, transfers `--bark-light`.

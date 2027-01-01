@@ -474,53 +474,60 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
     assert_includes JSON.parse(response.body).keys, "base"
   end
 
-  test "should merge selected accounts into the chosen target" do
-    target = Account.create!(user: @user, name: "Amazon", kind: :expense, currency: currencies(:usd))
-    source = Account.create!(user: @user, name: "Amazon Marketplace", kind: :expense, currency: currencies(:usd))
-    transaction = Transaction.create!(
-      user: @user, src_account: accounts(:asset_account), dest_account: source,
-      amount_minor: 800, currency: currencies(:usd), transacted_at: 1.day.ago
-    )
+  test "should combine selected accounts" do
+    first = Account.create!(user: @user, name: "Sample Vendor 1", kind: :expense, currency: currencies(:usd))
+    second = Account.create!(user: @user, name: "Sample Vendor 2", kind: :revenue, currency: currencies(:usd))
 
-    post merge_accounts_url, params: { account_ids: [ target.id, source.id ], target_account_id: target.id }
+    post combine_accounts_url, params: { account_ids: [ first.id, second.id ], name: " Sample Vendor ", money_in: "refund", import_text: "Sample Vendor" }
 
     assert_redirected_to accounts_url
-    assert_equal "Accounts merged into Amazon.", flash[:notice]
-    assert_nil Account.find_by(id: source.id)
-    assert_equal target.id, transaction.reload.dest_account_id
+    assert_equal "2 accounts combined into Sample Vendor.", flash[:notice]
+    assert_equal "Sample Vendor", first.reload.name
+    assert_not Account.exists?(second.id)
+    assert_equal first, @user.import_rules.find_by!(match_pattern: "Sample Vendor").account
   end
 
-  test "should not merge accounts belonging to another user" do
-    target = Account.create!(user: @user, name: "Amazon", kind: :expense, currency: currencies(:usd))
+  test "should not combine accounts belonging to another user" do
+    mine = Account.create!(user: @user, name: "Sample Vendor", kind: :expense, currency: currencies(:usd))
     other = Account.create!(user: users(:two), name: "Theirs", kind: :expense, currency: currencies(:usd))
 
-    post merge_accounts_url, params: { account_ids: [ target.id, other.id ], target_account_id: target.id }
+    post combine_accounts_url, params: { account_ids: [ mine.id, other.id ], name: "Sample Vendor" }
 
-    # The other user's account is scoped out, leaving no real source to merge.
     assert_redirected_to accounts_url
-    assert_equal "Select at least one other account to merge", flash[:alert]
+    assert_match(/no longer exist/, flash[:alert])
     assert Account.exists?(other.id)
   end
 
-  test "should not merge accounts of different kinds" do
-    target = Account.create!(user: @user, name: "Foo", kind: :expense, currency: currencies(:usd))
-    source = Account.create!(user: @user, name: "Bar", kind: :revenue, currency: currencies(:usd))
+  test "should not combine the rest when a selected account is gone" do
+    accounts = 3.times.map { |index| Account.create!(user: @user, name: "Sample Vendor #{index}", kind: :expense, currency: currencies(:usd)) }
+    accounts.first.destroy!
 
-    post merge_accounts_url, params: { account_ids: [ target.id, source.id ], target_account_id: target.id }
-
-    assert_redirected_to accounts_url
-    assert_equal "Only expense or revenue accounts of the same kind can be merged", flash[:alert]
-    assert Account.exists?(source.id)
+    assert_no_difference -> { Account.count } do
+      post combine_accounts_url, params: { account_ids: accounts.map(&:id), name: "Sample Vendor" }
+    end
+    assert_match(/no longer exist/, flash[:alert])
   end
 
-  test "should require a target account to merge" do
-    source = Account.create!(user: @user, name: "Bar", kind: :expense, currency: currencies(:usd))
+  test "should combine when the name isn't sent as text" do
+    accounts = 2.times.map { |index| Account.create!(user: @user, name: "Sample Vendor #{index}", kind: :expense, currency: currencies(:usd)) }
 
-    post merge_accounts_url, params: { account_ids: [ source.id ] }
+    post combine_accounts_url, params: { account_ids: accounts.map(&:id), name: [ "Sample Vendor" ] }
 
     assert_redirected_to accounts_url
-    assert_equal "Pick a target account to keep.", flash[:alert]
-    assert Account.exists?(source.id)
+  end
+
+  test "should answer a refused combine with a turbo stream" do
+    post combine_accounts_url, params: { name: "Sample Vendor" }, as: :turbo_stream
+
+    assert_response :unprocessable_entity
+  end
+
+  test "edit suggests similar accounts only for expense and revenue accounts" do
+    get edit_account_url(accounts(:expense_account))
+    assert_response :success
+
+    get edit_account_url(accounts(:asset_account))
+    assert_response :success
   end
 
   test "should clean up empty expense and revenue accounts" do

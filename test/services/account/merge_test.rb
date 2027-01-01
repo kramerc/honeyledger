@@ -131,6 +131,15 @@ class Account::MergeTest < ActiveSupport::TestCase
     assert_equal @target.id, rule.reload.account_id
   end
 
+  test "keeps the sources' CSV uploads" do
+    csv_import = Csv::Import.new(user: @user, account: @source)
+    csv_import.file.attach(io: StringIO.new("Date,Amount\n"), filename: "export.csv", content_type: "text/csv")
+    csv_import.save!
+
+    assert Account::Merge.new(target: @target, sources: [ @source ], user: @user).call
+    assert_equal @target, csv_import.reload.account
+  end
+
   test "does not create new import rules" do
     assert_no_difference -> { ImportRule.count } do
       Account::Merge.new(target: @target, sources: [ @source ], user: @user).call
@@ -145,6 +154,16 @@ class Account::MergeTest < ActiveSupport::TestCase
     assert_not service.call
     assert_includes service.errors, "Only expense or revenue accounts of the same kind can be merged"
     assert Account.exists?(revenue.id)
+  end
+
+  test "folds revenue into an expense account only when asked, and never the reverse" do
+    revenue = Account.create!(user: @user, name: "Mixed Kind", kind: :revenue, currency: @currency)
+
+    reverse = Account::Merge.new(target: revenue, sources: [ @source ], user: @user, revenue_into_expense: true)
+    assert_not reverse.call
+
+    assert Account::Merge.new(target: @target, sources: [ revenue ], user: @user, revenue_into_expense: true).call
+    assert_not Account.exists?(revenue.id)
   end
 
   test "rejects balance-sheet accounts" do

@@ -46,6 +46,41 @@
   color: var(--honey);
 }
 
+/* Name filter, with a button that selects every expense and revenue account it shows */
+.accounts-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.accounts-filter input {
+  flex: 0 1 320px;
+  min-width: 0;
+  padding: 6px 8px;
+  background-color: var(--cream);
+  color: var(--bark);
+  border: 1px solid var(--divider);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.accounts-filter input:hover {
+  border-color: var(--honey);
+}
+
+.accounts-filter input:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.accounts-filter__empty {
+  margin: 0;
+  color: var(--bark-light);
+}
+
 /* Per-kind section — hidden until it has at least one data row,
    mirroring .sidebar-kind-group:has(li) */
 .accounts-group {
@@ -55,6 +90,11 @@
 
 .accounts-group:has(.accounts .row:not(.header)) {
   display: block;
+}
+
+.accounts-group[hidden],
+.accounts .row[hidden] {
+  display: none !important;
 }
 
 .accounts-group h2 {
@@ -172,48 +212,47 @@
   text-decoration: underline;
 }
 
-/* Merge confirmation — "keep this account" radio list. The surrounding
-   .selection-bar / .selection-confirmation chrome is shared (transactions.css).
-   Note: this list lives outside .selection-confirmation__field on purpose, so the
-   shared `input { width: 100% }` rule there doesn't stretch the radio buttons. */
-.selection-confirmation__keep {
+/* Combine panel. The surrounding .selection-bar / .selection-confirmation chrome is
+   shared (transactions.css). */
+.selection-confirmation__keep,
+.selection-confirmation__field-group {
   margin-bottom: 12px;
+}
+
+.selection-confirmation__fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .selection-confirmation__label {
   display: block;
   margin-bottom: 6px;
+  padding: 0;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--accent-text);
 }
 
-.selection-confirmation__targets {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* Under a checkbox, in line with its title. */
+.selection-confirmation__field--nested {
+  margin: 8px 0 0 21px;
 }
 
-.selection-confirmation__target {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.875rem;
-  color: var(--bark);
-  cursor: pointer;
-}
-
-.selection-confirmation__target input[type="radio"] {
-  width: auto;
-  flex: none;
+.selection-confirmation__outcome {
   margin: 0;
+  padding: 10px 12px;
+  background-color: var(--honey-pale);
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  font-size: 0.875rem;
+  color: var(--bark-medium);
 }
 
-.selection-confirmation__target-count {
-  margin-left: auto;
-  color: var(--bark-light);
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
+.selection-confirmation__outcome strong {
+  font-weight: 600;
+  color: var(--bark);
 }
 
 /* Cleanup confirmation — the reviewable list of accounts the bulk delete will remove. Scrolls
@@ -258,6 +297,12 @@
 
 /* ========== Mobile (< 768px): collapse each row to a card ========== */
 @media (max-width: 767px) {
+  /* 1rem keeps iOS from zooming on focus */
+  .accounts-filter input {
+    flex: 1 1 100%;
+    font-size: 1rem;
+  }
+
   .accounts {
     border: none;
     border-radius: 0;

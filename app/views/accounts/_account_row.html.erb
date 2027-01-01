@@ -1,5 +1,6 @@
 <% deletable = accounts_with_transactions.exclude?(account.id) %>
-<div id="<%= dom_id(account) %>" class="row">
+<div id="<%= dom_id(account) %>" class="row"
+     data-accounts--selection-target="row" data-account-name="<%= account.name %>">
   <% if account.expense? || account.revenue? %>
     <div class="select">
       <input type="checkbox"
@@ -11,7 +12,7 @@
              data-kind="<%= account.kind %>"
              data-currency-id="<%= account.currency_id %>"
              data-transaction-count="<%= transaction_counts[account.id] %>"
-             aria-label="Select <%= account.name %> for merging">
+             aria-label="Select <%= account.name %> for combining">
     </div>
   <% end %>
   <div data-label="Account">
