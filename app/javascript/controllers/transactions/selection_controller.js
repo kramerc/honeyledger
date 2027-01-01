@@ -22,6 +22,15 @@ export default class extends Controller {
     this.updateBar()
   }
 
+  // An edit can remove a selected row from the current search.
+  checkboxTargetDisconnected(checkbox) {
+    const id = checkbox.dataset.transactionId
+    if (!this.selectedIds?.includes(id)) return
+
+    this.selectedIds = this.selectedIds.filter(selectedId => selectedId !== id)
+    this.updateBar()
+  }
+
   toggle(event) {
     const checkbox = event.target
     const id = checkbox.dataset.transactionId

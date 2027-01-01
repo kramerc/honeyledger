@@ -46,36 +46,6 @@
   color: var(--honey);
 }
 
-/* Name filter, with a button that selects every expense and revenue account it shows */
-.accounts-filter {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-bottom: 16px;
-}
-
-.accounts-filter input {
-  flex: 0 1 320px;
-  min-width: 0;
-  padding: 6px 8px;
-  background-color: var(--cream);
-  color: var(--bark);
-  border: 1px solid var(--divider);
-  border-radius: 4px;
-  font: inherit;
-  font-size: 0.875rem;
-}
-
-.accounts-filter input:hover {
-  border-color: var(--honey);
-}
-
-.accounts-filter input:focus-visible {
-  outline: 2px solid var(--accent-text);
-  outline-offset: 1px;
-}
-
 .accounts-filter__empty {
   margin: 0;
   color: var(--bark-light);
@@ -297,12 +267,6 @@
 
 /* ========== Mobile (< 768px): collapse each row to a card ========== */
 @media (max-width: 767px) {
-  /* 1rem keeps iOS from zooming on focus */
-  .accounts-filter input {
-    flex: 1 1 100%;
-    font-size: 1rem;
-  }
-
   .accounts {
     border: none;
     border-radius: 0;

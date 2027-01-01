@@ -248,10 +248,11 @@ class TransactionsTest < ApplicationSystemTestCase
     page.execute_script(<<~JS, first.id, second.id)
       document.querySelector("input.selection-checkbox[data-transaction-id='" + arguments[0] + "']").checked = true
       document.querySelector("input.selection-checkbox[data-transaction-id='" + arguments[1] + "']").checked = true
-      window.__selectionWrapper = document.querySelector("[data-controller='transactions--selection']")
+      window.__selectionWrapper = document.querySelector("[data-controller~='transactions--selection']")
+      window.__controllers = window.__selectionWrapper.dataset.controller
       window.__selectionWrapper.removeAttribute("data-controller")
     JS
-    page.execute_script("window.__selectionWrapper.setAttribute('data-controller', 'transactions--selection')")
+    page.execute_script("window.__selectionWrapper.setAttribute('data-controller', window.__controllers)")
 
     within ".selection-bar" do
       assert_text "2 transactions selected"

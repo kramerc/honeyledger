@@ -12,3 +12,6 @@ Rails.application.config.filter_parameters += [
 # validation. Matched by exact name so it also covers ActiveRecord's SQL bind
 # logging and #inspect (only blockchain_connections has such a column).
 Rails.application.config.filter_parameters += [ /\Aidentifier\z/ ]
+
+# A transaction search can contain private ledger text.
+Rails.application.config.filter_parameters += [ /\Aq\z/ ]

@@ -12,6 +12,13 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "search responds to the results frame and accepts only a string query" do
+    get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transactions" }
+    assert_response :success
+    get transactions_url(q: [ "Grocery" ])
+    assert_response :success
+  end
+
   test "a later page answers its lazy frame without the layout" do
     cursor = Transaction::Page::Cursor.after(@transaction)
     frame_id = "#{TransactionsController::PAGE_FRAME_PREFIX}#{@transaction.id}"

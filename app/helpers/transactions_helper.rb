@@ -1,8 +1,9 @@
 module TransactionsHelper
   # The index, account-filtered or not, with its excluded toggle and, for a
   # later page, its Transaction::Page::Cursor.
-  def transactions_page_path(account:, show_excluded:, cursor: nil)
+  def transactions_page_path(account:, show_excluded:, cursor: nil, search: @query)
     query = {}
+    query[:q] = search if search
     query[:show_excluded] = 1 if show_excluded
     query.merge!(cursor.to_params) if cursor
     account ? account_transactions_path(account, query) : transactions_path(query)

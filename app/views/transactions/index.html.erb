@@ -7,15 +7,22 @@
   <h1 class="sr-only">Transactions</h1>
 <% end %>
 
-<div class="transactions-filter">
-  <% if @show_excluded %>
-    <%= link_to "Hide excluded transactions", transactions_page_path(account: @account, show_excluded: false) %>
-  <% else %>
-    <%= link_to "Show excluded transactions", transactions_page_path(account: @account, show_excluded: true) %>
+<div data-controller="transactions--selection transactions--search"
+     data-action="keydown@window->transactions--search#focus formdata->transactions--search#applyQuery
+                  turbo:before-stream-render@document->transactions--search#guardRow">
+  <%= form_with url: transactions_page_path(account: @account, show_excluded: false, search: nil),
+        method: :get, role: "search", class: "list-filter",
+        data: { turbo_frame: "transactions", turbo_action: "advance",
+                action: "submit->transactions--search#stop" } do %>
+    <%= hidden_field_tag :show_excluded, 1 if @show_excluded %>
+    <%= search_field_tag :q, @query, placeholder: "Search transactions", aria: { label: "Search transactions" },
+          autocomplete: "off", data: { transactions__search_target: "input",
+            action: "input->transactions--search#schedule keydown.esc->transactions--search#clear" } %>
+    <%= link_to (@show_excluded ? "Hide excluded transactions" : "Show excluded transactions"),
+          transactions_page_path(account: @account, show_excluded: !@show_excluded),
+          data: { transactions__search_target: "toggle" } %>
   <% end %>
-</div>
 
-<div data-controller="transactions--selection">
   <div class="transactions" data-controller="disclosure" data-disclosure-open-class="transactions--composing">
     <%# Phones keep the new-transaction form folded away behind this button;
         on wider screens it is hidden and the form is always shown. %>
@@ -45,9 +52,7 @@
       } %>
     <% end %>
 
-    <%= turbo_frame_tag :transactions do %>
-      <%= render "page", transactions: @transactions, next_cursor: @next_cursor %>
-    <% end %>
+    <%= render "results" %>
   </div>
 
   <%= render "selection_bar", categories: @categories, show_excluded: @show_excluded, filter_account: @account %>
