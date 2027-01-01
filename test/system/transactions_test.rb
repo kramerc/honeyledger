@@ -1008,6 +1008,30 @@ class TransactionsTest < ApplicationSystemTestCase
     end
   end
 
+  test "the type's arrow and word share a line that fits the column" do
+    transaction = manual_transaction("Type wrap probe", 1500)
+
+    # The narrowest viewport of each desktop column layout.
+    [ 1024, 1280 ].each do |width|
+      resize_viewport(width, 900)
+      visit transactions_path
+      within_row(transaction) { assert_selector ".tx-type", text: "↓ Withdrawal" }
+
+      lines, type_right, column_right = page.evaluate_script(<<~JS)
+        (() => {
+          const type = document.querySelector("##{ActionView::RecordIdentifier.dom_id(transaction)} .tx-type")
+          const words = document.createRange()
+          words.selectNodeContents(type)
+          const cell = type.parentElement
+          const padding = parseFloat(getComputedStyle(cell).paddingRight)
+          return [words.getClientRects().length, type.getBoundingClientRect().right, cell.getBoundingClientRect().right - padding]
+        })()
+      JS
+      assert_equal 1, lines, "the type wraps at #{width}px"
+      assert_operator type_right, :<=, column_right, "the type overflows its column at #{width}px"
+    end
+  end
+
   test "on a phone the new-transaction form opens from its button" do
     resize_viewport(390, 900)
     visit transactions_path

@@ -169,7 +169,7 @@ From and To in the transaction form are text fields that filter a grouped list (
 
 ### Type indicator and badges
 
-- **Transaction type** (`.tx-type`): coloured text, not a pill: an arrow and a word ("↓ Withdrawal", "↑ Deposit", "⇄ Transfer") at `0.8rem`, weight 600, with no background or border. Deposits and refunds use `--color-positive`, withdrawals and clawbacks `--color-negative`, transfers `--bark-light`.
+- **Transaction type** (`.tx-type`): coloured text, not a pill: an arrow and a word ("↓ Withdrawal", "↑ Deposit", "⇄ Transfer") at `0.8rem`, weight 600, with no background or border. The arrow and word never wrap apart; a badge beside them may move to the next line. Deposits and refunds use `--color-positive`, withdrawals and clawbacks `--color-negative`, transfers `--bark-light`.
 - **Type in the edit form:** with a person or merchant on one side, the type is a select in the same colours: Refund or Deposit for money in, Withdrawal or Clawback for money out, with a `title` that says what each does to spending or income. It posts to their expense or revenue account, creating it when missing. Picking someone new, or turning the direction round, suggests Withdrawal for money out and, for money in, Refund when they have an expense account, else Deposit. A transfer's type stays text, hidden on phones.
 - **Source badges** (`.source-badge--simplefin`, `--lunchflow`, `--blockchain`, `--csv`): 3px radius, 1px `currentColor` border, under the date.
 - **Status badges** (`.excluded-badge`, `.merged-badge`): outlined, 3px radius, beside the type. Merged is a link in the row that toggles the merged details; it is plain text in the edit form.
