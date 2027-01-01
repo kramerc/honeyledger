@@ -1,10 +1,13 @@
 class Account::Merge
   attr_reader :target, :errors
 
-  def initialize(target:, sources:, user:)
+  # revenue_into_expense lets revenue accounts be folded into an expense account, which
+  # turns their deposits into refunds. Only Account::Combine asks for it.
+  def initialize(target:, sources:, user:, revenue_into_expense: false)
     @target  = target
     @sources = Array(sources).reject { |source| source.id == target&.id }
     @user    = user
+    @revenue_into_expense = revenue_into_expense
     @errors  = []
   end
 
@@ -29,6 +32,9 @@ class Account::Merge
       # repointing can never collide.
       @user.import_rules.where(account_id: source_ids).update_all(account_id: @target.id)
 
+      # Likewise their CSV uploads, whose rows are the source of imported transactions.
+      Csv::Import.where(account_id: source_ids).update_all(account_id: @target.id)
+
       # Only the target's balance changes: every moved transaction keeps its balance-sheet
       # counterpart (and per-row amount) on the other side, so those balances stay correct.
       @target.reset_balance
@@ -38,9 +44,12 @@ class Account::Merge
 
     # reset_balance uses update_column, so broadcast the refreshed balance to the
     # sidebar and the summary header. The source removals broadcast on their own
-    # after_destroy_commit.
-    @target.broadcast_sidebar_update
-    @target.broadcast_summary_update
+    # after_destroy_commit. Account::Combine wraps this in its own transaction, which can
+    # still roll back.
+    ActiveRecord.after_all_transactions_commit do
+      @target.broadcast_sidebar_update
+      @target.broadcast_summary_update
+    end
     true
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => e
     @errors << e.message
@@ -59,7 +68,8 @@ class Account::Merge
       end
 
       kinds = accounts.map(&:kind).uniq
-      unless kinds.size == 1 && %w[ expense revenue ].include?(kinds.first)
+      mixed = @revenue_into_expense && @target&.expense? && (kinds - %w[ expense revenue ]).empty?
+      unless mixed || (kinds.size == 1 && %w[ expense revenue ].include?(kinds.first))
         @errors << "Only expense or revenue accounts of the same kind can be merged"
       end
 

@@ -31,11 +31,22 @@
       </div>
     </div>
   <% else %>
+    <div class="accounts-filter">
+      <input type="search" value="<%= params[:filter] %>" placeholder="Filter accounts" aria-label="Filter accounts"
+             autocomplete="off"
+             data-accounts--selection-target="filter"
+             data-action="input->accounts--selection#filter">
+      <button type="button" class="button" hidden
+              data-accounts--selection-target="selectShownButton"
+              data-action="accounts--selection#toggleShown"></button>
+    </div>
+    <p class="accounts-filter__empty" role="status" data-accounts--selection-target="filterEmpty"></p>
+
     <% Account.kinds.keys.each do |kind| %>
       <% accounts = @grouped_accounts[kind] || [] %>
       <% selectable = %w[ expense revenue ].include?(kind) %>
       <% linkable = %w[ asset liability ].include?(kind) %>
-      <section class="accounts-group">
+      <section class="accounts-group" data-accounts--selection-target="group">
         <h2><%= kind.humanize.pluralize %></h2>
         <div class="accounts<%= " accounts--selectable" if selectable %><%= " accounts--linkable" if linkable %>">
           <div class="row header">
