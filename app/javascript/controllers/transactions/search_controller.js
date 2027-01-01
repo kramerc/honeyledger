@@ -55,6 +55,20 @@ export default class extends Controller {
     }
   }
 
+  // Different searches share row IDs and the end marker. Turbo waits for
+  // a repaint after this event, so check the URL when the action actually
+  // runs. The composer and unrelated streams still render normally.
+  guardRow(event) {
+    const { newStream, render } = event.detail
+    const query = newStream.dataset.transactionQuery ??
+      newStream.querySelector("template")?.content.querySelector("[data-transaction-query]")?.dataset.transactionQuery
+    if (query === undefined) return
+
+    event.detail.render = stream => {
+      if (query === this.query) return render(stream)
+    }
+  }
+
   loaded() {
     const url = new URL(this.toggleTarget.href)
     if (this.query) url.searchParams.set("q", this.query)

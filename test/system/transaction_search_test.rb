@@ -49,6 +49,37 @@ class TransactionSearchTest < ApplicationSystemTestCase
     assert_text "Renamed payment"
   end
 
+  test "a delayed create cannot insert into a different search" do
+    visit transactions_path(q: "Alpha")
+    fill_in "transaction[description]", with: "Alpha payment"
+    pick_account accounts(:asset_account).name, from: "From"
+    pick_account accounts(:expense_account).name, from: "To"
+    fill_in "transaction[amount]", with: "12.34"
+
+    # Hold only the response, after the database write. Searches can run freely.
+    page.execute_script(<<~JS)
+      const originalFetch = window.fetch
+      window.fetch = async (...args) => {
+        const response = await originalFetch(...args)
+        if (args[1]?.method?.toUpperCase() === "POST" && new URL(response.url).pathname === "/transactions") {
+          window.fetch = originalFetch
+          await new Promise(resolve => { window.releaseCreate = resolve })
+        }
+        return response
+      }
+    JS
+    click_button "Create"
+    assert_selector("body") { page.evaluate_script("typeof window.releaseCreate === 'function'") }
+    fill_in "Search transactions", with: "Beta"
+    find_field("Search transactions").send_keys(:enter)
+    assert_current_path transactions_path(q: "Beta")
+    assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
+    page.execute_script("window.releaseCreate()")
+    assert_field "transaction[description]", with: ""
+    assert_text "No matching transactions"
+    assert_no_text "Alpha payment"
+  end
+
   test "created rows only enter a matching search and keep their sort position" do
     visit transactions_path(q: "Grocery")
     [ "Other payment", "Grocery purchase" ].each do |description|

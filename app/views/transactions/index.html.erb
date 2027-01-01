@@ -8,7 +8,8 @@
 <% end %>
 
 <div data-controller="transactions--selection transactions--search"
-     data-action="keydown@window->transactions--search#focus formdata->transactions--search#applyQuery">
+     data-action="keydown@window->transactions--search#focus formdata->transactions--search#applyQuery
+                  turbo:before-stream-render@document->transactions--search#guardRow">
   <%= form_with url: transactions_page_path(account: @account, show_excluded: false, search: nil),
         method: :get, role: "search", class: "list-filter",
         data: { turbo_frame: "transactions", turbo_action: "advance",
