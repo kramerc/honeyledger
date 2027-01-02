@@ -7,6 +7,25 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     @transaction = transactions(:one)
   end
 
+  test "index.json combines amount and currency with account, text and dates and rejects invalid filters" do
+    get account_transactions_url(accounts(:asset_account), format: :json, q: "Asset", to_date: Date.current,
+      min_amount: "49.999", max_amount: "50", currency: "USD")
+    assert_response :success
+    assert_equal [ @transaction.id ], response.parsed_body.pluck("id")
+
+    get transactions_url(format: :json, exact_amount: "bad", currency: "missing")
+    assert_response :unprocessable_entity
+    assert_equal %w[amount currency], response.parsed_body.keys.sort
+  end
+
+  test "null bytes in a currency produce a validation error before the currency lookup" do
+    [ "US\0D", "USD\0" ].each do |code|
+      get transactions_url(format: :json, currency: code)
+      assert_response :unprocessable_entity
+      assert_equal [ "Choose a valid currency." ], response.parsed_body["currency"]
+    end
+  end
+
   test "should get index" do
     get transactions_url
     assert_response :success
@@ -37,6 +56,16 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity
       assert_equal({ "filters" => [ "A selected account or category is unavailable." ] }, response.parsed_body)
     end
+  end
+
+  test "unknown transaction filters never silently return the whole ledger" do
+    [ { transaction_type: "unknown" }, { cleared_status: "unclear" }, { sources: %w[csv unknown] } ].each do |criteria|
+      get transactions_url(format: :json), params: criteria
+      assert_response :unprocessable_entity
+      assert_predicate response.parsed_body["filters"], :present?
+    end
+    get transactions_url(cleared_status: "unclear")
+    assert_response :success
   end
 
   test "the summary refresh skips pagination" do

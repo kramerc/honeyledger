@@ -8,26 +8,44 @@
               aria-label="Remove text filter <%= @search_params[:q] %>"><%= @search_params[:q] %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
     <% if @date_filter.label %>
-      <button type="submit" class="button button--small" data-clear-dates
+      <button type="button" class="button button--small" data-action="transactions--search#remove" data-name="dates"
               aria-label="Remove date filter <%= @date_filter.label %>"><%= @date_filter.label %> <%= lucide_icon "x", size: 16 %></button>
+    <% end %>
+    <% { transaction_type: Transaction::AttributeFilter::LABELS, cleared_status: Transaction::AttributeFilter::STATUSES,
+         sources: Transaction::AttributeFilter::SOURCES }.each do |name, labels| %>
+      <% Array.wrap(@search_params[name]).each do |value| %>
+        <% label = labels.fetch(value) { "Invalid #{name.to_s.humanize.downcase}" } %>
+        <button type="button" class="button button--small" data-action="transactions--search#remove"
+                data-name="<%= name %>" data-value="<%= value %>" aria-label="Remove <%= label %> filter">
+          <%= label %> <%= lucide_icon "x", size: 16 %>
+        </button>
+      <% end %>
+    <% end %>
+    <% if @amount_filter.label %>
+      <button type="button" data-action="transactions--search#remove" class="button button--small" data-name="amounts"
+              aria-label="Remove amount filter <%= @amount_filter.label %>"><%= @amount_filter.label %> <%= lucide_icon "x", size: 16 %></button>
+    <% end %>
+    <% if @search_params[:currency] %>
+      <button type="button" data-action="transactions--search#remove" class="button button--small" data-name="currency" data-value="<%= @search_params[:currency] %>"
+              aria-label="Remove currency filter <%= @search_params[:currency] %>"><%= @search_params[:currency] %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
     <% @reference_filter.params.each do |key, ids| %>
       <% ids.each do |id| %>
         <% label = "#{Transaction::ReferenceFilter::LABELS.fetch(key)}: #{@reference_filter.label(key, id)}" %>
-        <button type="submit" class="button button--small" data-filter="<%= key %>" data-id="<%= id %>"
+        <button type="button" data-action="transactions--search#remove" class="button button--small" data-name="<%= key %>" data-value="<%= id %>"
                 aria-label="Remove <%= label %>"><%= label %> <%= lucide_icon "x", size: 16 %></button>
       <% end %>
     <% end %>
     <% if @search_params.any? %>
       <button type="button" class="button button--text" data-action="transactions--search#clearAll">Clear all</button>
     <% end %>
-    <% if @date_filter.error %>
-      <span class="text-error" role="alert"><%= @date_filter.error %></span>
+    <% @filter_errors.values.flatten.each do |message| %>
+      <span class="text-error" role="alert"><%= message %></span>
     <% end %>
   </template>
   <%= render "search_summary" if @summary %>
   <%= render "page", transactions: @transactions, next_cursor: @next_cursor %>
-  <% if @search_params.any? && !@date_filter.error %>
+  <% if @search_params.any? && @filter_errors.empty? %>
     <div class="empty-state transaction-search-empty" role="status">
       No matching transactions.
       <%= link_to "Clear search", transactions_page_path(account: @account, show_excluded: @show_excluded, search: nil),

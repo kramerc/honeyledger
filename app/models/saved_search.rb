@@ -3,12 +3,13 @@ class SavedSearch < ApplicationRecord
 
   # Only durable search inputs belong here. Pagination and selection are transient.
   # A new transaction filter must add its parameter, or saving drops that filter.
-  SCALAR_CRITERIA = %w[q period from_date to_date account_id show_excluded].freeze
+  SCALAR_CRITERIA = %w[q period from_date to_date exact_amount min_amount max_amount currency account_id show_excluded].freeze
+  CRITERIA = (SCALAR_CRITERIA + %w[transaction_type cleared_status sources]).freeze
 
   # The criteria carried in the transactions URL's query string. An account page
   # has its account in the path.
   ARRAY_CRITERIA = Transaction::ReferenceFilter::LABELS.keys.map(&:to_s).freeze
-  QUERY_CRITERIA = (SCALAR_CRITERIA - %w[account_id] + ARRAY_CRITERIA).freeze
+  QUERY_CRITERIA = (CRITERIA - %w[account_id] + ARRAY_CRITERIA).freeze
 
   # PostgreSQL can't store a null byte in text or jsonb.
   normalizes :search_name, with: ->(search_name) { search_name.delete("\0").strip }
@@ -17,6 +18,7 @@ class SavedSearch < ApplicationRecord
 
   def self.criteria_from(params)
     params.slice(*SCALAR_CRITERIA).permit(*SCALAR_CRITERIA).to_h
+      .merge(Transaction::AttributeFilter.new(params).params)
       .transform_values { |value| value.is_a?(String) ? value.delete("\0") : value }
       .compact_blank
       .merge(Transaction::ReferenceFilter.params_from(params))

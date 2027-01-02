@@ -23,6 +23,34 @@
     <label>End date
       <%= date_field_tag :to_date, @search_params[:to_date], data: { action: "input->transactions--search#customDates" } %>
     </label>
+    <label>Exact amount
+      <%= text_field_tag :exact_amount, @search_params[:exact_amount], inputmode: "decimal", size: 14,
+            data: { action: "input->transactions--search#exactAmount" } %>
+    </label>
+    <% { min_amount: "Minimum amount", max_amount: "Maximum amount" }.each do |name, label| %>
+      <label><%= label %>
+        <%= text_field_tag name, @search_params[name], inputmode: "decimal", size: 14,
+              data: { action: "input->transactions--search#amountRange" } %>
+      </label>
+    <% end %>
+    <label>Currency
+      <%= select_tag :currency, options_for_select(Currency.order(:code).pluck(:code), @search_params[:currency]),
+            include_blank: "Any", class: "table-select" %>
+    </label>
+    <label>Transaction type
+      <%= select_tag :transaction_type, options_for_select(Transaction::AttributeFilter::LABELS.invert, @search_params[:transaction_type]),
+            include_blank: "Any type", class: "table-select" %>
+    </label>
+    <label>Cleared status
+      <%= select_tag :cleared_status, options_for_select(Transaction::AttributeFilter::STATUSES.invert, @search_params[:cleared_status]),
+            include_blank: "Any status", class: "table-select" %>
+    </label>
+    <fieldset>
+      <legend>Source (any selected)</legend>
+      <% Transaction::AttributeFilter::SOURCES.each do |source, label| %>
+        <label><%= check_box_tag "sources[]", source, @search_params[:sources]&.include?(source), id: "source_#{source}" %> <%= label %></label>
+      <% end %>
+    </fieldset>
     <div class="filter-choices" data-accounts="<%= @filter_accounts.to_json %>">
       <% Transaction::ReferenceFilter::LABELS.each do |key, label| %>
         <fieldset data-filter-name="<%= key %>">

@@ -2,18 +2,27 @@ import { Controller } from "@hotwired/stimulus"
 import { normalizeSearchText } from "search_text"
 
 const dateNames = ["period", "from_date", "to_date"]
-const filterNames = ["q", ...dateNames]
+const amountNames = ["exact_amount", "min_amount", "max_amount"]
+const filterNames = ["q", ...dateNames, ...amountNames, "currency", "transaction_type", "cleared_status"]
+
+function setSources(data, sources = []) {
+  data.delete("sources[]")
+  for (const source of sources) data.append("sources[]", source)
+}
 
 export default class extends Controller {
   static targets = ["input", "filters", "apply", "toggle", "conditions", "active"]
 
   connect() {
     // A history snapshot can contain the text typed just before navigation.
-    const applied = this.applied
-    for (const name of filterNames) this.fields[name].value = applied[name] || ""
-    this.pending = null
-    this.restoreChoices(applied)
+    this.restore(this.applied)
     this.loaded()
+  }
+
+  restore(values) {
+    this.restoreChoices(values)
+    for (const name of filterNames) this.fields[name].value = values[name] || ""
+    for (const field of this.fields["sources[]"]) field.checked = values.sources?.includes(field.value) || false
   }
 
   disconnect() {
@@ -80,11 +89,46 @@ export default class extends Controller {
     this.fields.period.value = ""
   }
 
+  exactAmount() {
+    this.fields.min_amount.value = ""
+    this.fields.max_amount.value = ""
+  }
+
+  amountRange() {
+    this.fields.exact_amount.value = ""
+  }
+
+  remove(event) {
+    const { name, value } = event.currentTarget.dataset
+    const applied = this.applied
+    const values = { ...(this.pending || applied) }
+    // A chip can still show the old value while Apply replaces it.
+    const group = name === "dates" ? dateNames : name === "amounts" ? amountNames : null
+    if (group) {
+      if (group.some(key => (values[key] || "") !== (applied[key] || ""))) return
+      for (const key of group) {
+        this.fields[key].value = ""
+        delete values[key]
+      }
+    } else if (name === "sources" || Array.isArray(applied[name])) {
+      values[name] = (values[name] || []).filter(entry => entry !== value)
+      for (const field of this.inputTarget.form.querySelectorAll(`[name="${name}[]"]`)) {
+        if (field.value === value) field.checked = false
+      }
+    } else {
+      if (values[name] !== value) return
+      delete values[name]
+      this.fields[name].value = ""
+    }
+    // The button just pressed goes away with the filter it removes.
+    this.filtersTarget.focus()
+    this.pending = values
+    this.inputTarget.form.requestSubmit()
+  }
+
   clearAll(event) {
     event.preventDefault()
-    this.choosePeriod()
-    this.customDates()
-    this.restoreChoices({})
+    this.restore({})
     for (const group of this.groups) {
       const target = group.querySelector("[type=search]")
       target.value = ""
@@ -130,28 +174,44 @@ export default class extends Controller {
     this.inputTarget.form.requestSubmit()
   }
 
-  // Chip removal changes only that condition, even with unfinished panel edits.
+  // Only Apply filters sends panel drafts. The form skips the browser's own
+  // validation, so a half-typed date can't block a text search, and checks the
+  // fields here instead.
   submit(event) {
     this.stop()
-    this.submitter = event.submitter
-    if (this.submitter === this.applyTarget && !this.inputTarget.form.reportValidity()) event.preventDefault()
-    if (this.submitter?.hasAttribute("data-clear-dates")) {
-      this.choosePeriod()
-      this.customDates()
+    // Turbo cancels a superseded request. Compose searches from the latest
+    // submission while the frame still describes the previous results.
+    if (event.submitter === this.applyTarget) {
+      if (!this.inputTarget.form.reportValidity()) return event.preventDefault()
+
+      const previous = this.pending || this.applied
+      this.pending = {}
+      for (const group of this.groups) {
+        const name = group.dataset.filterName
+        const boxes = Array.from(group.querySelectorAll("[type=checkbox]"))
+        const available = new Set(boxes.map(box => box.value))
+        // Keep unavailable IDs until their chip or Clear all explicitly removes them.
+        const missing = (previous[name] || []).filter(id => !available.has(id))
+        this.pending[name] = this.clearingAll ? [] : boxes.filter(box => box.checked).map(box => box.value).concat(missing)
+      }
+      for (const name of filterNames) this.pending[name] = this.fields[name].value
+      this.pending.sources = Array.from(this.fields["sources[]"]).filter(field => field.checked).map(field => field.value)
+    } else {
+      this.pending ||= this.applied
     }
-    if (this.submitter && this.submitter !== this.applyTarget) this.filtersTarget.focus()
+    this.submission = null
+    this.pending.q = this.inputTarget.value.trim()
   }
 
-  started({ detail }) {
-    this.submission = detail.formSubmission
+  started(event) {
+    this.submission = event.detail.formSubmission
   }
 
-  finished({ detail }) {
-    // A superseded request also fires submit-end when Turbo cancels it.
-    if (detail.formSubmission === this.submission && !detail.success) {
-      this.pending = null
-      this.restoreChoices(this.applied)
-    }
+  finished(event) {
+    if (event.detail.formSubmission !== this.submission || event.detail.success) return
+
+    this.pending = null
+    this.restore(this.applied)
   }
 
   replaceChoices(data, values) {
@@ -182,34 +242,9 @@ export default class extends Controller {
       return
     }
 
-    // Only a subsequent search should build on an in-flight submission.
-    // Edits and saved searches still use the rows currently on screen.
-    const searching = event.target === this.inputTarget.form
-    const values = searching && this.pending ? { ...this.pending } : this.applied
-    if (searching) {
-      values.q = this.inputTarget.value.trim()
-      if (this.submitter === this.applyTarget) {
-        for (const name of dateNames) values[name] = data.get(name)
-        for (const group of this.groups) {
-          const name = group.dataset.filterName
-          // Missing IDs have a chip but no checkbox. Only explicit removal
-          // or Clear all should discard them when another field changes.
-          const available = new Set(Array.from(group.querySelectorAll("[type=checkbox]"), box => box.value))
-          const missing = (values[name] || []).filter(id => !available.has(id))
-          values[name] = this.clearingAll ? [] : data.getAll(name + "[]").concat(missing)
-        }
-      } else if (this.submitter?.dataset.filter) {
-        const { filter, id } = this.submitter.dataset
-        values[filter] = (values[filter] || []).filter(value => value !== id)
-        for (const box of this.inputTarget.form.querySelectorAll(`[name="${filter}[]"]`)) {
-          if (box.value === id) box.checked = false
-        }
-      } else if (this.submitter?.hasAttribute("data-clear-dates")) {
-        for (const name of dateNames) delete values[name]
-      }
-      this.pending = values
-    }
+    const values = event.target === this.inputTarget.form && this.pending ? this.pending : this.applied
     this.replaceChoices(data, values)
+    setSources(data, values.sources)
     for (const name of filterNames) {
       if (values[name]) data.set(name, values[name])
       else data.delete(name)
@@ -239,18 +274,17 @@ export default class extends Controller {
   }
 
   loaded() {
+    this.pending = null
+    this.submission = null
     const url = new URL(this.toggleTarget.href)
     const applied = this.applied
-    if (this.pending) {
-      const names = [...filterNames, ...Array.from(this.groups, group => group.dataset.filterName)]
-      if (names.every(name => String(this.pending[name] || "") === String(applied[name] || ""))) this.pending = null
-    }
     this.activeTarget.replaceChildren(this.conditionsTarget.content.cloneNode(true))
     for (const name of filterNames) {
       if (applied[name]) url.searchParams.set(name, applied[name])
       else url.searchParams.delete(name)
     }
     this.replaceChoices(url.searchParams, applied)
+    setSources(url.searchParams, applied.sources)
     this.toggleTarget.href = url
   }
 }

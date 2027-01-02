@@ -4,8 +4,8 @@
       data: { search_criteria: (SavedSearch::QUERY_CRITERIA.join(" ") if search.new_record?) } do |form| %>
   <% if search.new_record? %>
     <% search.criteria.each do |key, value| %>
-      <% Array(value).each do |item| %>
-        <%= hidden_field_tag value.is_a?(Array) ? "#{key}[]" : key, item, id: nil %>
+      <% Array.wrap(value).each do |entry| %>
+        <%= hidden_field_tag value.is_a?(Array) ? "#{key}[]" : key, entry, id: nil %>
       <% end %>
     <% end %>
   <% end %>
