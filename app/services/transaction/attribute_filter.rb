@@ -25,20 +25,35 @@ class Transaction::AttributeFilter
     "transfer"
   end
 
-  attr_reader :params
+  attr_reader :params, :error
 
   def initialize(input)
     @params = {}
-    @params[:transaction_type] = input[:transaction_type] if TYPES.key?(input[:transaction_type])
-    @params[:cleared_status] = input[:cleared_status] if STATUSES.key?(input[:cleared_status])
-    sources = SOURCES.keys & Array.wrap(input[:sources])
+    { transaction_type: TYPES, cleared_status: STATUSES }.each do |name, choices|
+      value = input[name]
+      next if value.nil? || value == ""
+
+      @params[name] = choices.key?(value) ? value : invalid
+    end
+    requested = Array.wrap(input[:sources])
+    sources = SOURCES.keys & requested
+    sources << invalid if (requested - sources).any?
     @params[:sources] = sources if sources.any?
   end
 
   def apply(scope, user:)
+    return scope.none if error
+
     if (type = params[:transaction_type])
       from, to = TYPES.fetch(type)
-      scope = scope.where(src_account_id: user.accounts.where(kind: from), dest_account_id: user.accounts.where(kind: to))
+      matches = scope.where(src_account_id: user.accounts.where(kind: from), dest_account_id: user.accounts.where(kind: to))
+      # Changing an account kind can leave two counterpart sides on an
+      # existing row. The type indicator falls back to Transfer for these too.
+      if type == "transfer"
+        counterparts = user.accounts.where.not(kind: BALANCE_SHEET)
+        matches = matches.or(scope.where(src_account_id: counterparts, dest_account_id: counterparts))
+      end
+      scope = matches
     end
 
     case params[:cleared_status]
@@ -55,4 +70,11 @@ class Transaction::AttributeFilter
     manual = scope.where.not(id: Transaction::Search.sourced_ids(user, TransactionSource.all))
     types.empty? ? manual : manual.or(matches)
   end
+
+  private
+    # Keep malformed filters removable across searches without echoing input.
+    def invalid
+      @error = "Choose a valid transaction type, cleared status and source."
+      "invalid"
+    end
 end

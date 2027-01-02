@@ -16,7 +16,7 @@ class TransactionsController < ApplicationController
 
     respond_to do |format|
       format.html do
-        if @search_params.any? && !@date_filter.error && !page_frame_request?
+        if @search_params.any? && !@date_filter.error && !@attribute_filter.error && !page_frame_request?
           @summary = Transaction::SearchSummary.call(matches)
           if request.headers["Turbo-Frame"] == "transaction_search_summary"
             return render partial: "search_summary", layout: false
@@ -47,6 +47,8 @@ class TransactionsController < ApplicationController
         # The page shows this message inline; an empty list would hide it here.
         if @date_filter.error
           render json: { dates: [ @date_filter.error ] }, status: :unprocessable_entity
+        elsif @attribute_filter.error
+          render json: { filters: [ @attribute_filter.error ] }, status: :unprocessable_entity
         else
           @transactions = scope
         end

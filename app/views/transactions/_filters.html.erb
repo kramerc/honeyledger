@@ -2,7 +2,7 @@
       method: :get, role: "search", class: "list-filter transaction-filters", html: { novalidate: true },
       data: { controller: "disclosure", disclosure_open_class: "filters-open",
               turbo_frame: "transactions", turbo_action: "advance",
-              action: "submit->transactions--search#submit" } do %>
+              action: "submit->transactions--search#submit turbo:submit-start->transactions--search#started turbo:submit-end->transactions--search#finished" } do %>
   <%= hidden_field_tag :show_excluded, 1 if @show_excluded %>
   <%= search_field_tag :q, @search_params[:q], placeholder: "Search transactions", aria: { label: "Search transactions" },
         autocomplete: "off", data: { transactions__search_target: "input",

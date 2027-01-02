@@ -14,22 +14,23 @@
     <% { transaction_type: Transaction::AttributeFilter::LABELS, cleared_status: Transaction::AttributeFilter::STATUSES,
          sources: Transaction::AttributeFilter::SOURCES }.each do |name, labels| %>
       <% Array.wrap(@search_params[name]).each do |value| %>
+        <% label = labels.fetch(value) { "Invalid #{name.to_s.humanize.downcase}" } %>
         <button type="button" class="button button--small" data-action="transactions--search#remove"
-                data-name="<%= name %>" data-value="<%= value %>" aria-label="Remove <%= labels.fetch(value) %> filter">
-          <%= labels.fetch(value) %> <%= lucide_icon "x", size: 16 %>
+                data-name="<%= name %>" data-value="<%= value %>" aria-label="Remove <%= label %> filter">
+          <%= label %> <%= lucide_icon "x", size: 16 %>
         </button>
       <% end %>
     <% end %>
     <% if @search_params.any? %>
       <button type="button" class="button button--text" data-action="transactions--search#clearAll">Clear all</button>
     <% end %>
-    <% if @date_filter.error %>
-      <span class="text-error" role="alert"><%= @date_filter.error %></span>
+    <% [ @date_filter.error, @attribute_filter.error ].compact.each do |error| %>
+      <span class="text-error" role="alert"><%= error %></span>
     <% end %>
   </template>
   <%= render "search_summary" if @summary %>
   <%= render "page", transactions: @transactions, next_cursor: @next_cursor %>
-  <% if @search_params.any? && !@date_filter.error %>
+  <% if @search_params.any? && !@date_filter.error && !@attribute_filter.error %>
     <div class="empty-state transaction-search-empty" role="status">
       No matching transactions.
       <%= link_to "Clear search", transactions_page_path(account: @account, show_excluded: @show_excluded, search: nil),

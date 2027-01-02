@@ -61,4 +61,101 @@ class TransactionAttributeFiltersTest < ApplicationSystemTestCase
     assert_select "Cleared status", selected: "Any status"
     assert_field "Start date", with: ""
   end
+
+  test "a single source in a bookmark saves as a source list" do
+    visit transactions_path(sources: "simplefin")
+    assert_no_text "Salary Deposit"
+    find("summary", text: "Saved searches").click
+    fill_in "Search name", with: "Imported"
+    click_button "Save search"
+    click_link "Imported"
+    assert_current_path transactions_path(sources: %w[simplefin])
+    assert_text "Grocery Store"
+    assert_no_text "Salary Deposit"
+  end
+
+  test "saving a malformed status keeps the error instead of reopening the entire ledger" do
+    visit transactions_path(cleared_status: [ "unclear" ])
+    assert_button "Invalid cleared status"
+    find("summary", text: "Saved searches").click
+    fill_in "Search name", with: "Invalid bookmark"
+    click_button "Save search"
+    click_link "Invalid bookmark"
+    assert_button "Invalid cleared status"
+    assert_no_text "Grocery Store"
+  end
+
+  test "unknown status shows an error and can be removed" do
+    visit transactions_path(cleared_status: "unclear")
+    assert_selector "[role=alert]", text: "Choose a valid transaction type"
+    assert_no_text "Grocery Store"
+    click_button "Invalid cleared status"
+    assert_text "Grocery Store"
+    assert_current_path transactions_path
+  end
+
+  test "a failed search leaves the next search on the displayed filters" do
+    visit transactions_path(transaction_type: "deposit")
+    click_button "Filters"
+    page.execute_script(<<~JS)
+      const original = window.fetch
+      window.fetch = async () => {
+        window.fetch = original
+        throw new TypeError("Network error")
+      }
+    JS
+    click_button "↑ Deposit"
+    assert_select "Transaction type", selected: "↑ Deposit"
+    find_field("Search transactions").send_keys("Asset", :enter)
+    assert_text "Salary Deposit"
+    assert_no_text "Grocery Store"
+    assert_button "↑ Deposit"
+    assert_button "Asset"
+  end
+
+  test "removing two chips before the first response keeps both removed" do
+    visit transactions_path(sources: %w[manual csv], transaction_type: "deposit")
+    assert_text "Salary Deposit"
+    hold_next_search { click_button "Manual" }
+    click_button "↑ Deposit"
+    assert_current_path transactions_path(sources: %w[csv])
+    assert_text "No matching transactions"
+    assert_no_button "Manual"
+  end
+
+  test "removing a chip while Apply is pending keeps the submitted status" do
+    visit transactions_path(transaction_type: "deposit")
+    click_button "Filters"
+    select "Cleared", from: "Cleared status"
+    hold_next_search { click_button "Apply filters" }
+    click_button "↑ Deposit"
+    assert_current_path transactions_path(cleared_status: "cleared")
+    assert_text "Grocery Store"
+  end
+
+  test "an old chip cannot remove its pending replacement" do
+    visit transactions_path(transaction_type: "deposit", sources: %w[manual simplefin])
+    click_button "Filters"
+    select "↓ Withdrawal", from: "Transaction type"
+    hold_next_search { click_button "Apply filters" }
+    click_button "↑ Deposit"
+    click_button "Manual"
+    assert_button "↓ Withdrawal"
+    assert_text "Grocery Store"
+    assert_no_button "Manual"
+  end
+
+  private
+    def hold_next_search
+      page.execute_script(<<~JS)
+        const original = window.fetch
+        window.fetch = async (...args) => {
+          window.fetch = original
+          await new Promise(resolve => args[1].signal.addEventListener("abort", resolve, { once: true }))
+          return original(...args)
+        }
+      JS
+      yield
+      assert_selector "form.transaction-filters[aria-busy=true]"
+    end
 end

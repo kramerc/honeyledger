@@ -60,10 +60,18 @@ class Transaction::AttributeFilterTest < ActiveSupport::TestCase
     assert_equal [ merge.merged_transaction ], matches(sources: %w[csv blockchain], transaction_type: "transfer")
   end
 
-  test "only recognized values enter the applied criteria" do
+  test "changing an account kind keeps both counterpart pairs in the Transfer results" do
+    accounts(:asset_account).update!(kind: :expense)
+    assert_equal "transfer", Transaction::AttributeFilter.type_for(@purchase.reload)
+    assert_equal [ @purchase, @deposit ], matches(transaction_type: "transfer")
+  end
+
+  test "invalid criteria stay removable without broadening the search" do
     filter = Transaction::AttributeFilter.new(transaction_type: [ "refund" ], cleared_status: "unknown",
       sources: [ "csv", "invalid", "csv", "manual" ])
-    assert_equal({ sources: %w[manual csv] }, filter.params)
+    assert_equal({ transaction_type: "invalid", cleared_status: "invalid", sources: %w[manual csv invalid] }, filter.params)
+    assert_predicate filter.error, :present?
+    assert_empty filter.apply(@user.transactions, user: @user)
   end
 
   private

@@ -45,13 +45,17 @@ export default class extends Controller {
 
   remove(event) {
     const { name, value } = event.currentTarget.dataset
-    const values = this.applied
+    const applied = this.applied
+    const values = { ...(this.pending || applied) }
+    // A chip can still show the old value while Apply replaces it.
+    if (name === "dates" && dateNames.some(key => (values[key] || "") !== (applied[key] || ""))) return
+    if (name !== "dates" && name !== "sources" && values[name] !== value) return
     if (name === "dates") {
       this.choosePeriod()
       this.customDates()
       for (const key of dateNames) delete values[key]
     } else if (name === "sources") {
-      values.sources = values.sources.filter(source => source !== value)
+      values.sources = (values.sources || []).filter(source => source !== value)
       for (const field of this.fields["sources[]"]) if (field.value === value) field.checked = false
     } else {
       delete values[name]
@@ -59,9 +63,8 @@ export default class extends Controller {
     }
     // The button just pressed goes away with the filter it removes.
     this.filtersTarget.focus()
-    this.removing = values
+    this.pending = values
     this.inputTarget.form.requestSubmit()
-    this.removing = null
   }
 
   clearAll(event) {
@@ -109,8 +112,30 @@ export default class extends Controller {
   // fields here instead.
   submit(event) {
     this.stop()
-    this.applyingFilters = event.submitter === this.applyTarget
-    if (this.applyingFilters && !this.inputTarget.form.reportValidity()) event.preventDefault()
+    // Turbo cancels a superseded request. Compose searches from the latest
+    // submission while the frame still describes the previous results.
+    if (event.submitter === this.applyTarget) {
+      if (!this.inputTarget.form.reportValidity()) return event.preventDefault()
+
+      this.pending = {}
+      for (const name of filterNames) this.pending[name] = this.fields[name].value
+      this.pending.sources = Array.from(this.fields["sources[]"]).filter(field => field.checked).map(field => field.value)
+    } else {
+      this.pending ||= this.applied
+    }
+    this.submission = null
+    this.pending.q = this.inputTarget.value.trim()
+  }
+
+  started(event) {
+    this.submission = event.detail.formSubmission
+  }
+
+  finished(event) {
+    if (event.detail.formSubmission !== this.submission || event.detail.success) return
+
+    this.pending = null
+    this.restore(this.applied)
   }
 
   // Use the applied query, not a pending keystroke, for the composer,
@@ -120,23 +145,17 @@ export default class extends Controller {
     const data = event.formData
     const criteria = event.target.dataset.searchCriteria
     if (criteria) {
-      const applied = new URLSearchParams(location.search)
+      const applied = this.applied
+      applied.show_excluded = new URLSearchParams(location.search).get("show_excluded")
       for (const name of criteria.split(" ")) {
-        if (name === "sources") setSources(data, applied.getAll("sources[]"))
-        else if (applied.get(name)) data.set(name, applied.get(name))
+        if (name === "sources") setSources(data, applied.sources)
+        else if (applied[name]) data.set(name, applied[name])
         else data.delete(name)
       }
       return
     }
 
-    const values = this.removing || this.applied
-    if (event.target === this.inputTarget.form) {
-      values.q = this.inputTarget.value.trim()
-      if (this.applyingFilters) {
-        for (const name of filterNames) if (name !== "q") values[name] = data.get(name)
-        values.sources = data.getAll("sources[]")
-      }
-    }
+    const values = event.target === this.inputTarget.form && this.pending ? this.pending : this.applied
     setSources(data, values.sources)
     for (const name of filterNames) {
       if (values[name]) data.set(name, values[name])
@@ -167,6 +186,8 @@ export default class extends Controller {
   }
 
   loaded() {
+    this.pending = null
+    this.submission = null
     const url = new URL(this.toggleTarget.href)
     const applied = this.applied
     this.activeTarget.replaceChildren(this.conditionsTarget.content.cloneNode(true))
