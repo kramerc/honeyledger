@@ -10,12 +10,19 @@ class TransactionsController < ApplicationController
   # GET /transactions or /transactions.json
   def index
     @show_excluded = params[:show_excluded] == "1"
-    scope = visible_transactions(show_excluded: @show_excluded)
-      .includes(:category, :src_account, :dest_account, :currency, :fx_currency, transaction_sources: :sourceable, merged_sources: [ :src_account, :dest_account, { transaction_sources: :sourceable } ])
+    matches = visible_transactions(show_excluded: @show_excluded)
+    scope = matches.includes(:category, :src_account, :dest_account, :currency, :fx_currency, transaction_sources: :sourceable, merged_sources: [ :src_account, :dest_account, { transaction_sources: :sourceable } ])
       .order(Transaction::Page::ORDER)
 
     respond_to do |format|
       format.html do
+        if @query && !page_frame_request?
+          @summary = Transaction::SearchSummary.call(matches)
+          if request.headers["Turbo-Frame"] == "transaction_search_summary"
+            return render partial: "search_summary", layout: false
+          end
+        end
+
         # One page at a time; the next loads as the reader scrolls to it.
         page = Transaction::Page.new(scope, cursor: Transaction::Page::Cursor.from_params(params))
         @transactions = page.transactions

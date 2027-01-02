@@ -1,5 +1,6 @@
 <%= turbo_frame_tag :transactions,
       data: { action: "turbo:frame-load->transactions--search#loaded:self turbo:before-frame-render->transactions--selection#cancel:self" } do %>
+  <%= render "search_summary" if @summary %>
   <%= render "page", transactions: @transactions, next_cursor: @next_cursor %>
   <% if @query %>
     <div class="empty-state transaction-search-empty" role="status">
