@@ -11,6 +11,8 @@ class TransactionAttributeFiltersTest < ApplicationSystemTestCase
     account = accounts(:asset_account)
     visit account_transactions_path(account, q: "Asset", from_date: "2020-01-01", show_excluded: 1)
     click_button "Filters"
+    fill_in "Minimum amount", with: "20"
+    select "USD", from: "Currency"
     select "↓ Withdrawal", from: "Transaction type"
     select "Cleared", from: "Cleared status"
     check "SimpleFIN"
@@ -24,7 +26,7 @@ class TransactionAttributeFiltersTest < ApplicationSystemTestCase
     click_button "Save search"
     click_link "Selected purchases"
     assert_current_path account_transactions_path(account, q: "Asset", from_date: "2020-01-01", show_excluded: 1,
-      transaction_type: "withdrawal", cleared_status: "cleared", sources: %w[simplefin lunchflow])
+      min_amount: "20", currency: "USD", transaction_type: "withdrawal", cleared_status: "cleared", sources: %w[simplefin lunchflow])
     click_button "Filters"
     assert_select "Transaction type", selected: "↓ Withdrawal"
     assert_select "Cleared status", selected: "Cleared"

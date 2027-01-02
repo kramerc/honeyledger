@@ -36,7 +36,7 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "type, status and multiple sources reopen with the other criteria" do
-    criteria = { transaction_type: "refund", cleared_status: "uncleared", sources: %w[manual csv], period: "this_year" }
+    criteria = { transaction_type: "refund", cleared_status: "uncleared", sources: %w[manual csv], period: "this_year", min_amount: "12.34", currency: "USD" }
     post saved_searches_path, params: criteria.merge(saved_search: { search_name: "Refunds" })
     assert_redirected_to saved_searches_path
     search = @user.saved_searches.find_by!(search_name: "Refunds")
@@ -45,6 +45,16 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to transactions_path(criteria)
     get transactions_path(criteria)
     assert_response :success
+  end
+
+  test "an exact amount keeps every decimal place when saved and reopened" do
+    criteria = { exact_amount: "1.000000000000000001", currency: "ETH" }
+    post saved_searches_path, params: criteria.merge(saved_search: { search_name: "Exact charge" })
+    assert_redirected_to saved_searches_path
+    search = @user.saved_searches.find_by!(search_name: "Exact charge")
+    assert_equal criteria.stringify_keys, search.criteria
+    get saved_search_path(search)
+    assert_redirected_to transactions_path(criteria)
   end
 
   test "rename changes only the name and deletion removes the search" do

@@ -3,7 +3,7 @@ class SavedSearch < ApplicationRecord
 
   # Only durable search inputs belong here. Pagination and selection are transient.
   # A new transaction filter must add its parameter, or saving drops that filter.
-  SCALAR_CRITERIA = %w[q period from_date to_date account_id show_excluded].freeze
+  SCALAR_CRITERIA = %w[q period from_date to_date exact_amount min_amount max_amount currency account_id show_excluded].freeze
   CRITERIA = (SCALAR_CRITERIA + %w[transaction_type cleared_status sources]).freeze
 
   # The criteria carried in the transactions URL's query string. An account page

@@ -1,7 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 const dateNames = ["period", "from_date", "to_date"]
-const filterNames = ["q", ...dateNames, "transaction_type", "cleared_status"]
+const amountNames = ["exact_amount", "min_amount", "max_amount"]
+const filterNames = ["q", ...dateNames, ...amountNames, "currency", "transaction_type", "cleared_status"]
 
 function setSources(data, sources = []) {
   data.delete("sources[]")
@@ -43,21 +44,32 @@ export default class extends Controller {
     this.fields.period.value = ""
   }
 
+  exactAmount() {
+    this.fields.min_amount.value = ""
+    this.fields.max_amount.value = ""
+  }
+
+  amountRange() {
+    this.fields.exact_amount.value = ""
+  }
+
   remove(event) {
     const { name, value } = event.currentTarget.dataset
     const applied = this.applied
     const values = { ...(this.pending || applied) }
     // A chip can still show the old value while Apply replaces it.
-    if (name === "dates" && dateNames.some(key => (values[key] || "") !== (applied[key] || ""))) return
-    if (name !== "dates" && name !== "sources" && values[name] !== value) return
-    if (name === "dates") {
-      this.choosePeriod()
-      this.customDates()
-      for (const key of dateNames) delete values[key]
+    const group = name === "dates" ? dateNames : name === "amounts" ? amountNames : null
+    if (group) {
+      if (group.some(key => (values[key] || "") !== (applied[key] || ""))) return
+      for (const key of group) {
+        this.fields[key].value = ""
+        delete values[key]
+      }
     } else if (name === "sources") {
       values.sources = (values.sources || []).filter(source => source !== value)
       for (const field of this.fields["sources[]"]) if (field.value === value) field.checked = false
     } else {
+      if (values[name] !== value) return
       delete values[name]
       this.fields[name].value = ""
     }

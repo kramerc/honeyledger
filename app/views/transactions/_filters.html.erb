@@ -23,6 +23,20 @@
     <label>End date
       <%= date_field_tag :to_date, @search_params[:to_date], data: { action: "input->transactions--search#customDates" } %>
     </label>
+    <label>Exact amount
+      <%= text_field_tag :exact_amount, @search_params[:exact_amount], inputmode: "decimal", size: 14,
+            data: { action: "input->transactions--search#exactAmount" } %>
+    </label>
+    <% { min_amount: "Minimum amount", max_amount: "Maximum amount" }.each do |name, label| %>
+      <label><%= label %>
+        <%= text_field_tag name, @search_params[name], inputmode: "decimal", size: 14,
+              data: { action: "input->transactions--search#amountRange" } %>
+      </label>
+    <% end %>
+    <label>Currency
+      <%= select_tag :currency, options_for_select(Currency.order(:code).pluck(:code), @search_params[:currency]),
+            include_blank: "Any", class: "table-select" %>
+    </label>
     <label>Transaction type
       <%= select_tag :transaction_type, options_for_select(Transaction::AttributeFilter::LABELS.invert, @search_params[:transaction_type]),
             include_blank: "Any type", class: "table-select" %>
