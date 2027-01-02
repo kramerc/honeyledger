@@ -2,7 +2,7 @@ class SavedSearchesController < ApplicationController
   before_action :set_saved_search, except: %i[ index create ]
 
   def index
-    @saved_searches = current_user.saved_searches.order(:name, :id)
+    @saved_searches = current_user.saved_searches.order(:search_name, :id)
   end
 
   def show
@@ -16,7 +16,7 @@ class SavedSearchesController < ApplicationController
   end
 
   def create
-    @saved_search = current_user.saved_searches.build(name_params)
+    @saved_search = current_user.saved_searches.build(search_name_params)
     @saved_search.criteria = SavedSearch.criteria_from(params)
     if @saved_search.save
       redirect_to saved_searches_path, notice: "Search saved.", status: :see_other
@@ -29,7 +29,7 @@ class SavedSearchesController < ApplicationController
   end
 
   def update
-    if @saved_search.update(name_params)
+    if @saved_search.update(search_name_params)
       redirect_to saved_searches_path, notice: "Search renamed.", status: :see_other
     else
       render :edit, status: :unprocessable_entity
@@ -46,7 +46,7 @@ class SavedSearchesController < ApplicationController
       @saved_search = current_user.saved_searches.find(params[:id])
     end
 
-    def name_params
-      params.expect(saved_search: [ :name ])
+    def search_name_params
+      params.expect(saved_search: [ :search_name ])
     end
 end

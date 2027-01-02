@@ -8,12 +8,12 @@
       <tbody>
         <% @saved_searches.each do |search| %>
           <tr>
-            <td><%= link_to search.name, search, data: { turbo_prefetch: false } %></td>
+            <td><%= link_to search.search_name, search, data: { turbo_prefetch: false } %></td>
             <td>
               <div class="table-actions">
                 <%= link_to "Rename", edit_saved_search_path(search) %>
                 <%= button_to "Delete", search, method: :delete, class: "button button--text button--danger-text",
-                      form: { data: { turbo_confirm: "Delete the saved search “#{search.name}”?" } } %>
+                      form: { data: { turbo_confirm: "Delete the saved search “#{search.search_name}”?" } } %>
               </div>
             </td>
           </tr>

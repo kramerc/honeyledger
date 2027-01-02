@@ -279,7 +279,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_232000) do
 
   create_table "saved_searches", force: :cascade do |t|
     t.bigint "user_id", null: false
-    t.string "name", default: "", null: false
+    t.string "search_name", default: "", null: false
     t.jsonb "criteria", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false

@@ -10,8 +10,8 @@ class SavedSearch < ApplicationRecord
   QUERY_CRITERIA = (CRITERIA - %w[account_id]).freeze
 
   # PostgreSQL can't store a null byte in text or jsonb.
-  normalizes :name, with: ->(name) { name.delete("\0").strip }
-  validates :name, presence: true, length: { maximum: 100 }
+  normalizes :search_name, with: ->(search_name) { search_name.delete("\0").strip }
+  validates :search_name, presence: true, length: { maximum: 100 }
   validate :account_available, on: :create
 
   def self.criteria_from(params)

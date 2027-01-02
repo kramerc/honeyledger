@@ -4,7 +4,7 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
   setup do
     @user = users(:one)
     sign_in_as(@user)
-    @search = @user.saved_searches.create!(name: "Payments", criteria: { q: "Payment" })
+    @search = @user.saved_searches.create!(search_name: "Payments", criteria: { q: "Payment" })
   end
 
   test "saves only search criteria for the signed-in user and opens the first page" do
@@ -12,10 +12,10 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     cursor = Transaction::Page::Cursor.after(transactions(:one)).to_params
     assert_difference -> { @user.saved_searches.count } do
       post saved_searches_path, params: cursor.merge(q: "Payment", account_id: account.id, show_excluded: 1,
-        transaction_ids: [ transactions(:one).id ], saved_search: { name: "  Local  ", user_id: users(:two).id })
+        transaction_ids: [ transactions(:one).id ], saved_search: { search_name: "  Local  ", user_id: users(:two).id })
     end
     assert_redirected_to saved_searches_path
-    search = @user.saved_searches.find_by!(name: "Local")
+    search = @user.saved_searches.find_by!(search_name: "Local")
     assert_equal({ "q" => "Payment", "account_id" => account.id.to_s, "show_excluded" => "1" }, search.criteria)
     get saved_search_path(search)
     assert_redirected_to account_transactions_path(account, q: "Payment", show_excluded: 1)
@@ -26,9 +26,9 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     get edit_saved_search_path(@search)
     assert_response :success
-    patch saved_search_path(@search), params: { saved_search: { name: "New", criteria: { q: "Other" } } }
+    patch saved_search_path(@search), params: { saved_search: { search_name: "New", criteria: { q: "Other" } } }
     assert_redirected_to saved_searches_path
-    assert_equal "New", @search.reload.name
+    assert_equal "New", @search.reload.search_name
     get saved_search_path(@search)
     assert_redirected_to transactions_path(q: "Payment")
     assert_difference "SavedSearch.count", -1 do
@@ -39,12 +39,12 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
 
   test "invalid names and another user's account cannot be saved" do
     assert_no_difference "SavedSearch.count" do
-      post saved_searches_path, params: { saved_search: { name: " " }, q: "Payment" }
+      post saved_searches_path, params: { saved_search: { search_name: " " }, q: "Payment" }
       assert_response :unprocessable_entity
-      post saved_searches_path, params: { saved_search: { name: "Other" }, account_id: accounts(:two).id }
+      post saved_searches_path, params: { saved_search: { search_name: "Other" }, account_id: accounts(:two).id }
       assert_response :unprocessable_entity
     end
-    patch saved_search_path(@search), params: { saved_search: { name: " " } }
+    patch saved_search_path(@search), params: { saved_search: { search_name: " " } }
     assert_response :unprocessable_entity
   end
 
@@ -58,14 +58,14 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "null bytes are dropped from the name and criteria" do
-    post saved_searches_path, params: { saved_search: { name: "Nu\0ll" }, q: "Pay\0ment" }
+    post saved_searches_path, params: { saved_search: { search_name: "Nu\0ll" }, q: "Pay\0ment" }
     assert_redirected_to saved_searches_path
-    assert_equal({ "q" => "Payment" }, @user.saved_searches.find_by!(name: "Null").criteria)
+    assert_equal({ "q" => "Payment" }, @user.saved_searches.find_by!(search_name: "Null").criteria)
   end
 
   test "a deleted account redirects to the saved list with a warning" do
     account = @user.accounts.create!(name: "Temporary", kind: :asset, currency: currencies(:usd))
-    search = @user.saved_searches.create!(name: "Temporary", criteria: { account_id: account.id })
+    search = @user.saved_searches.create!(search_name: "Temporary", criteria: { account_id: account.id })
     account.destroy!
     get saved_search_path(search)
     assert_redirected_to saved_searches_path
@@ -73,15 +73,15 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "another user's search is inaccessible for all member actions" do
-    search = users(:two).saved_searches.create!(name: "Other")
+    search = users(:two).saved_searches.create!(search_name: "Other")
     get saved_search_path(search)
     assert_response :not_found
     get edit_saved_search_path(search)
     assert_response :not_found
-    patch saved_search_path(search), params: { saved_search: { name: "Changed" } }
+    patch saved_search_path(search), params: { saved_search: { search_name: "Changed" } }
     assert_response :not_found
     delete saved_search_path(search)
     assert_response :not_found
-    assert_equal "Other", search.reload.name
+    assert_equal "Other", search.reload.search_name
   end
 end

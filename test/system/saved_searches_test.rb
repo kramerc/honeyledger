@@ -6,7 +6,7 @@ class SavedSearchesTest < ApplicationSystemTestCase
   end
 
   test "save a live account search, rename, reopen against current data and delete" do
-    users(:two).saved_searches.create!(name: "Private search")
+    users(:two).saved_searches.create!(search_name: "Private search")
     account = accounts(:asset_account)
     visit account_transactions_path(account, show_excluded: 1)
     fill_in "Search transactions", with: "Updated"
@@ -36,7 +36,7 @@ class SavedSearchesTest < ApplicationSystemTestCase
     find("summary", text: "Saved searches").click
     fill_in "Search name", with: "  "
     click_button "Save search"
-    assert_text "Name can't be blank"
+    assert_text "Search name can't be blank"
     assert_link "Cancel", class: "button"
     fill_in "Search name", with: "Payments"
     click_button "Save search"

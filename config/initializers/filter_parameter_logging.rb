@@ -14,5 +14,7 @@ Rails.application.config.filter_parameters += [
 Rails.application.config.filter_parameters += [ /\Aidentifier\z/ ]
 
 # A transaction search can contain private ledger text, and so can the name it
-# is saved under.
-Rails.application.config.filter_parameters += [ /\Aq\z/, /\Acriteria\z/, "saved_search.name" ]
+# is saved under. Like identifier, search_name is its own column name so that an
+# exact match covers request parameters, SQL binds and #inspect alike: bind
+# logging sees only the bare column name and ignores a model's own filters.
+Rails.application.config.filter_parameters += [ /\Aq\z/, /\Acriteria\z/, /\Asearch_name\z/ ]

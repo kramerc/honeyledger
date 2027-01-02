@@ -141,9 +141,9 @@ class Account::MergeTest < ActiveSupport::TestCase
   end
 
   test "repoints searches saved on the sources onto the target" do
-    search = @user.saved_searches.create!(name: "Orders", criteria: { q: "Order", account_id: @source.id.to_s, show_excluded: "1" })
-    kept = @user.saved_searches.create!(name: "Bank", criteria: { account_id: @bank.id.to_s })
-    everywhere = @user.saved_searches.create!(name: "Everywhere", criteria: { q: @source.id.to_s })
+    search = @user.saved_searches.create!(search_name: "Orders", criteria: { q: "Order", account_id: @source.id.to_s, show_excluded: "1" })
+    kept = @user.saved_searches.create!(search_name: "Bank", criteria: { account_id: @bank.id.to_s })
+    everywhere = @user.saved_searches.create!(search_name: "Everywhere", criteria: { q: @source.id.to_s })
 
     service = Account::Merge.new(target: @target, sources: [ @source ], user: @user)
 

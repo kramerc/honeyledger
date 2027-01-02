@@ -7,8 +7,8 @@
       <%= hidden_field_tag key, value, id: nil %>
     <% end %>
   <% end %>
-  <%= form.label :name, "Search name" %>
-  <%= form.text_field :name, required: true, maxlength: 100 %>
+  <%= form.label :search_name %>
+  <%= form.text_field :search_name, required: true, maxlength: 100 %>
   <%= form.button search.new_record? ? "Save search" : "Rename search", class: "button button--primary" %>
   <%= link_to "Cancel", cancel_path, class: "button" if local_assigns[:cancel_path] %>
 <% end %>
