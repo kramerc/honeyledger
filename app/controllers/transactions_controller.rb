@@ -40,12 +40,17 @@ class TransactionsController < ApplicationController
           }
         else
           @new_transaction = build_new_transaction
+          @filter_accounts = current_user.accounts.order(:name, :kind).pluck(:id, :name, :kind).map do |id, name, kind|
+            [ id.to_s, "#{name} (#{kind})" ]
+          end
           set_form_collections
         end
       end
       format.json do
         # The page shows this message inline; an empty list would hide it here.
-        if @filter_errors.any?
+        if @reference_filter.missing
+          render json: { filters: [ "A selected account or category is unavailable." ] }, status: :unprocessable_entity
+        elsif @filter_errors.any?
           render json: @filter_errors, status: :unprocessable_entity
         else
           @transactions = scope
@@ -369,12 +374,13 @@ class TransactionsController < ApplicationController
 
     def set_search_query
       @date_filter = Transaction::DateFilter.new(params)
+      @reference_filter = Transaction::ReferenceFilter.new(current_user, params)
       @attribute_filter = Transaction::AttributeFilter.new(params)
       @amount_filter = Transaction::AmountFilter.new(params)
       @filter_errors = @amount_filter.errors.dup
       @filter_errors[:dates] = [ @date_filter.error ] if @date_filter.error
       @filter_errors[:filters] = [ @attribute_filter.error ] if @attribute_filter.error
-      @search_params = @date_filter.params.merge(@amount_filter.params, @attribute_filter.params)
+      @search_params = @date_filter.params.merge(@amount_filter.params, @attribute_filter.params, @reference_filter.params)
       @search_params[:q] = params[:q] if params[:q].is_a?(String) && params[:q].present?
     end
 
@@ -409,6 +415,7 @@ class TransactionsController < ApplicationController
     # page and Turbo drops them silently.
     def visible_transactions(show_excluded:)
       scope = @date_filter.apply(Transaction::Search.call(current_user, @search_params[:q])).unmerged
+      scope = @reference_filter.apply(scope)
       scope = @amount_filter.apply(scope)
       scope = @attribute_filter.apply(scope, user: current_user)
       scope = scope.unexcluded unless show_excluded

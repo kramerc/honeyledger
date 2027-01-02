@@ -142,14 +142,21 @@ class Account::MergeTest < ActiveSupport::TestCase
 
   test "repoints searches saved on the sources onto the target" do
     search = @user.saved_searches.create!(search_name: "Orders", criteria: { q: "Order", account_id: @source.id.to_s, show_excluded: "1" })
+    choices = @user.saved_searches.create!(search_name: "Choices", criteria: {
+      account_ids: [ @source.id.to_s, @target.id.to_s ], from_account_ids: [ @source.id.to_s ], category_ids: [ "uncategorized" ]
+    })
     kept = @user.saved_searches.create!(search_name: "Bank", criteria: { account_id: @bank.id.to_s })
     everywhere = @user.saved_searches.create!(search_name: "Everywhere", criteria: { q: @source.id.to_s })
 
     service = Account::Merge.new(target: @target, sources: [ @source ], user: @user)
 
-    assert service.call, service.errors.inspect
+    assert_queries_match(/SELECT .* FROM "saved_searches".* FOR UPDATE/) do
+      assert service.call, service.errors.inspect
+    end
     assert_equal({ "q" => "Order", "account_id" => @target.id.to_s, "show_excluded" => "1" }, search.reload.criteria)
     assert_not search.stale?
+    assert_equal({ "account_ids" => [ @target.id.to_s ], "from_account_ids" => [ @target.id.to_s ],
+      "category_ids" => [ "uncategorized" ] }, choices.reload.criteria)
     assert_equal({ "account_id" => @bank.id.to_s }, kept.reload.criteria)
     assert_equal({ "q" => @source.id.to_s }, everywhere.reload.criteria)
   end

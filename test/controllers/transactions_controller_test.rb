@@ -31,6 +31,33 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "account and category choices intersect the account page, dates, text and visibility" do
+    @transaction.dup.update!(src_account: accounts(:linked_asset))
+    @transaction.dup.update!(category: nil)
+    @transaction.dup.update!(transacted_at: 2.months.ago)
+    @transaction.dup.update!(description: "Other")
+    @transaction.dup.update!(excluded_at: Time.current)
+    criteria = { q: "Grocery", from_date: 1.week.ago.to_date, account_ids: [ accounts(:expense_account).id ],
+      from_account_ids: [ accounts(:linked_asset).id, accounts(:asset_account).id ], to_account_ids: [ accounts(:expense_account).id ],
+      category_ids: [ categories(:one).id ] }
+    get account_transactions_url(accounts(:asset_account), format: :json, **criteria)
+    assert_equal [ @transaction.id ], response.parsed_body.pluck("id")
+
+    get transactions_url(**criteria), headers: { "Turbo-Frame" => "transactions" }
+    assert_response :success
+    get transactions_url(category_ids: [ categories(:two).id ], account_ids: [ accounts(:two).id ])
+    assert_response :success
+  end
+
+  test "unavailable account or category filters return the same generic JSON error" do
+    [ { category_ids: [ categories(:two).id ] }, { account_ids: [ accounts(:two).id ] },
+      { category_ids: [ "uncategorized", "0" ] } ].each do |filters|
+      get transactions_url(format: :json, **filters)
+      assert_response :unprocessable_entity
+      assert_equal({ "filters" => [ "A selected account or category is unavailable." ] }, response.parsed_body)
+    end
+  end
+
   test "unknown transaction filters never silently return the whole ledger" do
     [ { transaction_type: "unknown" }, { cleared_status: "unclear" }, { sources: %w[csv unknown] } ].each do |criteria|
       get transactions_url(format: :json), params: criteria

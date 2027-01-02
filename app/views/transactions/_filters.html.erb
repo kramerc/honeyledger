@@ -8,7 +8,7 @@
         autocomplete: "off", data: { transactions__search_target: "input",
           action: "input->transactions--search#schedule keydown.enter->transactions--search#search keydown.esc->transactions--search#clear" } %>
   <button type="button" class="button" aria-expanded="false" aria-controls="transaction-filter-panel"
-          data-disclosure-target="button" data-transactions--search-target="filters" data-action="disclosure#toggle">Filters</button>
+          data-disclosure-target="button" data-transactions--search-target="filters" data-action="disclosure#toggle transactions--search#prepareChoices">Filters</button>
   <%= link_to (@show_excluded ? "Hide excluded transactions" : "Show excluded transactions"),
         transactions_page_path(account: @account, show_excluded: !@show_excluded),
         data: { transactions__search_target: "toggle" } %>
@@ -51,6 +51,23 @@
         <label><%= check_box_tag "sources[]", source, @search_params[:sources]&.include?(source), id: "source_#{source}" %> <%= label %></label>
       <% end %>
     </fieldset>
+    <div class="filter-choices" data-accounts="<%= @filter_accounts.to_json %>">
+      <% Transaction::ReferenceFilter::LABELS.each do |key, label| %>
+        <fieldset data-filter-name="<%= key %>">
+          <legend><%= label %></legend>
+          <input type="search" placeholder="Find…" aria-label="Find <%= label.downcase %> options"
+                 data-action="input->transactions--search#findOptions">
+          <div>
+            <% if key == :category_ids %>
+              <label><%= check_box_tag "category_ids[]", Transaction::ReferenceFilter::UNCATEGORIZED, false, id: nil %> Uncategorized</label>
+              <% @categories.each do |category| %>
+                <label><%= check_box_tag "category_ids[]", category.id, false, id: nil %> <%= category.name %></label>
+              <% end %>
+            <% end %>
+          </div>
+        </fieldset>
+      <% end %>
+    </div>
     <button type="submit" class="button button--primary" data-transactions--search-target="apply">Apply filters</button>
   </div>
   <div class="active-filters" data-transactions--search-target="active" aria-live="polite"></div>

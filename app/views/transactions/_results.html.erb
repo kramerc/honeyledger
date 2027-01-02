@@ -29,6 +29,13 @@
       <button type="button" data-action="transactions--search#remove" class="button button--small" data-name="currency" data-value="<%= @search_params[:currency] %>"
               aria-label="Remove currency filter <%= @search_params[:currency] %>"><%= @search_params[:currency] %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
+    <% @reference_filter.params.each do |key, ids| %>
+      <% ids.each do |id| %>
+        <% label = "#{Transaction::ReferenceFilter::LABELS.fetch(key)}: #{@reference_filter.label(key, id)}" %>
+        <button type="button" data-action="transactions--search#remove" class="button button--small" data-name="<%= key %>" data-value="<%= id %>"
+                aria-label="Remove <%= label %>"><%= label %> <%= lucide_icon "x", size: 16 %></button>
+      <% end %>
+    <% end %>
     <% if @search_params.any? %>
       <button type="button" class="button button--text" data-action="transactions--search#clearAll">Clear all</button>
     <% end %>

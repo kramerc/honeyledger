@@ -8,33 +8,50 @@ class SavedSearch < ApplicationRecord
 
   # The criteria carried in the transactions URL's query string. An account page
   # has its account in the path.
-  QUERY_CRITERIA = (CRITERIA - %w[account_id]).freeze
+  ARRAY_CRITERIA = Transaction::ReferenceFilter::LABELS.keys.map(&:to_s).freeze
+  QUERY_CRITERIA = (CRITERIA - %w[account_id] + ARRAY_CRITERIA).freeze
 
   # PostgreSQL can't store a null byte in text or jsonb.
   normalizes :search_name, with: ->(search_name) { search_name.delete("\0").strip }
   validates :search_name, presence: true, length: { maximum: 100 }
-  validate :account_available, on: :create
+  validate :references_available, on: :create
 
   def self.criteria_from(params)
     params.slice(*SCALAR_CRITERIA).permit(*SCALAR_CRITERIA).to_h
       .merge(Transaction::AttributeFilter.new(params).params)
       .transform_values { |value| value.is_a?(String) ? value.delete("\0") : value }
       .compact_blank
+      .merge(Transaction::ReferenceFilter.params_from(params))
   end
 
   # Criteria from a request hold the account ID as text.
   def self.repoint_accounts(user, from:, to:)
-    user.saved_searches.where("criteria->>'account_id' IN (?)", from.map(&:to_s))
-      .update_all([ "criteria = jsonb_set(criteria, '{account_id}', to_jsonb(?::text))", to.to_s ])
+    source_ids = from.map(&:to_s)
+    # Account::Merge holds these locks through commit. Concurrent merges must
+    # read the latest criteria before replacing the entire JSON value.
+    user.saved_searches.lock.find_each do |search|
+      criteria = search.criteria
+      criteria["account_id"] = to.to_s if source_ids.include?(criteria["account_id"].to_s)
+      Transaction::ReferenceFilter::ACCOUNT_KEYS.each do |key|
+        next unless (ids = criteria[key.to_s])
+
+        criteria[key.to_s] = ids.map { |id| source_ids.include?(id.to_s) ? to.to_s : id }.uniq
+      end
+      search.save! if search.criteria_changed?
+    end
   end
 
-  # Keep the original ID after deletion so a missing account never turns
-  # an account search into a ledger-wide one.
-  def stale?
-    return false unless criteria.key?("account_id")
+  # Keep deleted IDs so a missing reference never broadens the search.
+  def missing_reference
+    if criteria.key?("account_id")
+      account_id = criteria["account_id"].to_s
+      return "account" unless account_id.match?(/\A[0-9]+\z/) && user.accounts.exists?(id: account_id)
+    end
+    Transaction::ReferenceFilter.new(user, criteria).missing
+  end
 
-    account_id = criteria["account_id"].to_s
-    !account_id.match?(/\A[0-9]+\z/) || !user.accounts.exists?(id: account_id)
+  def stale?
+    missing_reference.present?
   end
 
   def search_params
@@ -42,7 +59,9 @@ class SavedSearch < ApplicationRecord
   end
 
   private
-    def account_available
-      errors.add(:base, "This account is no longer available.") if stale?
+    def references_available
+      if (missing = missing_reference)
+        errors.add(:base, "This #{missing} is no longer available.")
+      end
     end
 end

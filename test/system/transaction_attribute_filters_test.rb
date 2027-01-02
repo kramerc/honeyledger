@@ -15,6 +15,8 @@ class TransactionAttributeFiltersTest < ApplicationSystemTestCase
     select "USD", from: "Currency"
     select "↓ Withdrawal", from: "Transaction type"
     select "Cleared", from: "Cleared status"
+    within("[data-filter-name=from_account_ids]") { check "Asset Account (asset)" }
+    check "MyString"
     check "SimpleFIN"
     check "Lunch Flow"
     click_button "Apply filters"
@@ -26,10 +28,13 @@ class TransactionAttributeFiltersTest < ApplicationSystemTestCase
     click_button "Save search"
     click_link "Selected purchases"
     assert_current_path account_transactions_path(account, q: "Asset", from_date: "2020-01-01", show_excluded: 1,
-      min_amount: "20", currency: "USD", transaction_type: "withdrawal", cleared_status: "cleared", sources: %w[simplefin lunchflow])
+      min_amount: "20", currency: "USD", transaction_type: "withdrawal", cleared_status: "cleared", sources: %w[simplefin lunchflow],
+      from_account_ids: [ account.id ], category_ids: [ categories(:one).id ])
     click_button "Filters"
     assert_select "Transaction type", selected: "↓ Withdrawal"
     assert_select "Cleared status", selected: "Cleared"
+    within("[data-filter-name=from_account_ids]") { assert_checked_field "Asset Account (asset)" }
+    assert_checked_field "MyString"
     assert_checked_field "SimpleFIN"
     assert_checked_field "Lunch Flow"
     assert_text "Grocery Store"

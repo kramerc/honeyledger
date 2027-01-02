@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { normalizeSearchText } from "search_text"
 
 const dateNames = ["period", "from_date", "to_date"]
 const amountNames = ["exact_amount", "min_amount", "max_amount"]
@@ -19,6 +20,7 @@ export default class extends Controller {
   }
 
   restore(values) {
+    this.restoreChoices(values)
     for (const name of filterNames) this.fields[name].value = values[name] || ""
     for (const field of this.fields["sources[]"]) field.checked = values.sources?.includes(field.value) || false
   }
@@ -33,6 +35,49 @@ export default class extends Controller {
 
   get applied() {
     return JSON.parse(this.conditionsTarget.dataset.params)
+  }
+
+  get groups() {
+    return this.inputTarget.form.querySelectorAll("[data-filter-name]")
+  }
+
+  // Share one compact list across the three account fields. A cached page
+  // may already contain the boxes, including unfinished choices.
+  prepareChoices() {
+    const panel = this.inputTarget.form.querySelector(".filter-choices")
+    if (!panel.dataset.accounts) return
+
+    const accounts = JSON.parse(panel.dataset.accounts)
+    for (const group of this.groups) {
+      if (group.dataset.filterName === "category_ids") continue
+      const list = group.querySelector("div")
+      for (const [id, name] of accounts) {
+        const label = document.createElement("label")
+        const box = document.createElement("input")
+        box.type = "checkbox"
+        box.name = group.dataset.filterName + "[]"
+        box.value = id
+        label.append(box, name)
+        list.append(label)
+      }
+    }
+    delete panel.dataset.accounts
+    this.restoreChoices(this.pending || this.applied)
+  }
+
+  restoreChoices(values) {
+    for (const group of this.groups) {
+      const ids = values[group.dataset.filterName] || []
+      for (const box of group.querySelectorAll("[type=checkbox]")) box.checked = ids.includes(box.value)
+    }
+  }
+
+  findOptions({ target }) {
+    const words = normalizeSearchText(target.value).split(" ")
+    for (const option of target.closest("fieldset").querySelectorAll("label")) {
+      const name = normalizeSearchText(option.textContent)
+      option.hidden = !words.every(word => name.includes(word))
+    }
   }
 
   choosePeriod() {
@@ -65,9 +110,11 @@ export default class extends Controller {
         this.fields[key].value = ""
         delete values[key]
       }
-    } else if (name === "sources") {
-      values.sources = (values.sources || []).filter(source => source !== value)
-      for (const field of this.fields["sources[]"]) if (field.value === value) field.checked = false
+    } else if (name === "sources" || Array.isArray(applied[name])) {
+      values[name] = (values[name] || []).filter(entry => entry !== value)
+      for (const field of this.inputTarget.form.querySelectorAll(`[name="${name}[]"]`)) {
+        if (field.value === value) field.checked = false
+      }
     } else {
       if (values[name] !== value) return
       delete values[name]
@@ -82,8 +129,16 @@ export default class extends Controller {
   clearAll(event) {
     event.preventDefault()
     this.restore({})
+    for (const group of this.groups) {
+      const target = group.querySelector("[type=search]")
+      target.value = ""
+      this.findOptions({ target })
+    }
+    this.inputTarget.value = ""
     this.inputTarget.focus()
+    this.clearingAll = true
     this.inputTarget.form.requestSubmit(this.applyTarget)
+    this.clearingAll = false
   }
 
   focus(event) {
@@ -129,7 +184,16 @@ export default class extends Controller {
     if (event.submitter === this.applyTarget) {
       if (!this.inputTarget.form.reportValidity()) return event.preventDefault()
 
+      const previous = this.pending || this.applied
       this.pending = {}
+      for (const group of this.groups) {
+        const name = group.dataset.filterName
+        const boxes = Array.from(group.querySelectorAll("[type=checkbox]"))
+        const available = new Set(boxes.map(box => box.value))
+        // Keep unavailable IDs until their chip or Clear all explicitly removes them.
+        const missing = (previous[name] || []).filter(id => !available.has(id))
+        this.pending[name] = this.clearingAll ? [] : boxes.filter(box => box.checked).map(box => box.value).concat(missing)
+      }
       for (const name of filterNames) this.pending[name] = this.fields[name].value
       this.pending.sources = Array.from(this.fields["sources[]"]).filter(field => field.checked).map(field => field.value)
     } else {
@@ -150,6 +214,14 @@ export default class extends Controller {
     this.restore(this.applied)
   }
 
+  replaceChoices(data, values) {
+    for (const group of this.groups) {
+      const name = group.dataset.filterName
+      data.delete(name + "[]")
+      for (const id of values[name] || []) data.append(name + "[]", id)
+    }
+  }
+
   // Use the applied query, not a pending keystroke, for the composer,
   // inline edits, bulk forms and saved searches. Clear stale hidden values.
   // The saved search form lists every criterion it stores, not just the query.
@@ -160,14 +232,18 @@ export default class extends Controller {
       const applied = this.applied
       applied.show_excluded = new URLSearchParams(location.search).get("show_excluded")
       for (const name of criteria.split(" ")) {
-        if (name === "sources") setSources(data, applied.sources)
-        else if (applied[name]) data.set(name, applied[name])
-        else data.delete(name)
+        data.delete(name)
+        data.delete(name + "[]")
+        const value = applied[name]
+        if (Array.isArray(value)) {
+          for (const id of value) data.append(name + "[]", id)
+        } else if (value) data.set(name, value)
       }
       return
     }
 
     const values = event.target === this.inputTarget.form && this.pending ? this.pending : this.applied
+    this.replaceChoices(data, values)
     setSources(data, values.sources)
     for (const name of filterNames) {
       if (values[name]) data.set(name, values[name])
@@ -207,6 +283,7 @@ export default class extends Controller {
       if (applied[name]) url.searchParams.set(name, applied[name])
       else url.searchParams.delete(name)
     }
+    this.replaceChoices(url.searchParams, applied)
     setSources(url.searchParams, applied.sources)
     this.toggleTarget.href = url
   }
