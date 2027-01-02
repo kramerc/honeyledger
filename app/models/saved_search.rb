@@ -3,7 +3,8 @@ class SavedSearch < ApplicationRecord
 
   # Only durable search inputs belong here. Pagination and selection are transient.
   # A new transaction filter must add its parameter, or saving drops that filter.
-  CRITERIA = %w[q period from_date to_date account_id show_excluded].freeze
+  SCALAR_CRITERIA = %w[q period from_date to_date account_id show_excluded].freeze
+  CRITERIA = (SCALAR_CRITERIA + %w[transaction_type cleared_status sources]).freeze
 
   # The criteria carried in the transactions URL's query string. An account page
   # has its account in the path.
@@ -15,7 +16,8 @@ class SavedSearch < ApplicationRecord
   validate :account_available, on: :create
 
   def self.criteria_from(params)
-    params.slice(*CRITERIA).permit(*CRITERIA).to_h
+    params.slice(*SCALAR_CRITERIA).permit(*SCALAR_CRITERIA).to_h
+      .merge(Transaction::AttributeFilter.new(params).params)
       .transform_values { |value| value.is_a?(String) ? value.delete("\0") : value }
       .compact_blank
   end

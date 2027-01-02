@@ -1,16 +1,25 @@
 import { Controller } from "@hotwired/stimulus"
 
 const dateNames = ["period", "from_date", "to_date"]
-const filterNames = ["q", ...dateNames]
+const filterNames = ["q", ...dateNames, "transaction_type", "cleared_status"]
+
+function setSources(data, sources = []) {
+  data.delete("sources[]")
+  for (const source of sources) data.append("sources[]", source)
+}
 
 export default class extends Controller {
   static targets = ["input", "filters", "apply", "toggle", "conditions", "active"]
 
   connect() {
     // A history snapshot can contain the text typed just before navigation.
-    const applied = this.applied
-    for (const name of filterNames) this.fields[name].value = applied[name] || ""
+    this.restore(this.applied)
     this.loaded()
+  }
+
+  restore(values) {
+    for (const name of filterNames) this.fields[name].value = values[name] || ""
+    for (const field of this.fields["sources[]"]) field.checked = values.sources?.includes(field.value) || false
   }
 
   disconnect() {
@@ -34,19 +43,30 @@ export default class extends Controller {
     this.fields.period.value = ""
   }
 
-  clearDates() {
-    this.choosePeriod()
-    this.customDates()
+  remove(event) {
+    const { name, value } = event.currentTarget.dataset
+    const values = this.applied
+    if (name === "dates") {
+      this.choosePeriod()
+      this.customDates()
+      for (const key of dateNames) delete values[key]
+    } else if (name === "sources") {
+      values.sources = values.sources.filter(source => source !== value)
+      for (const field of this.fields["sources[]"]) if (field.value === value) field.checked = false
+    } else {
+      delete values[name]
+      this.fields[name].value = ""
+    }
     // The button just pressed goes away with the filter it removes.
     this.filtersTarget.focus()
-    this.inputTarget.form.requestSubmit(this.applyTarget)
+    this.removing = values
+    this.inputTarget.form.requestSubmit()
+    this.removing = null
   }
 
   clearAll(event) {
     event.preventDefault()
-    this.choosePeriod()
-    this.customDates()
-    this.inputTarget.value = ""
+    this.restore({})
     this.inputTarget.focus()
     this.inputTarget.form.requestSubmit(this.applyTarget)
   }
@@ -84,13 +104,13 @@ export default class extends Controller {
     this.inputTarget.form.requestSubmit()
   }
 
-  // Only Apply filters sends the date fields. The form skips the browser's own
+  // Only Apply filters sends panel drafts. The form skips the browser's own
   // validation, so a half-typed date can't block a text search, and checks the
   // fields here instead.
   submit(event) {
     this.stop()
-    this.applyingDates = event.submitter === this.applyTarget
-    if (this.applyingDates && !this.inputTarget.form.reportValidity()) event.preventDefault()
+    this.applyingFilters = event.submitter === this.applyTarget
+    if (this.applyingFilters && !this.inputTarget.form.reportValidity()) event.preventDefault()
   }
 
   // Use the applied query, not a pending keystroke, for the composer,
@@ -102,17 +122,22 @@ export default class extends Controller {
     if (criteria) {
       const applied = new URLSearchParams(location.search)
       for (const name of criteria.split(" ")) {
-        if (applied.get(name)) data.set(name, applied.get(name))
+        if (name === "sources") setSources(data, applied.getAll("sources[]"))
+        else if (applied.get(name)) data.set(name, applied.get(name))
         else data.delete(name)
       }
       return
     }
 
-    const values = { ...this.applied }
+    const values = this.removing || this.applied
     if (event.target === this.inputTarget.form) {
       values.q = this.inputTarget.value.trim()
-      if (this.applyingDates) for (const name of dateNames) values[name] = data.get(name)
+      if (this.applyingFilters) {
+        for (const name of filterNames) if (name !== "q") values[name] = data.get(name)
+        values.sources = data.getAll("sources[]")
+      }
     }
+    setSources(data, values.sources)
     for (const name of filterNames) {
       if (values[name]) data.set(name, values[name])
       else data.delete(name)
@@ -149,6 +174,7 @@ export default class extends Controller {
       if (applied[name]) url.searchParams.set(name, applied[name])
       else url.searchParams.delete(name)
     }
+    setSources(url.searchParams, applied.sources)
     this.toggleTarget.href = url
   }
 }

@@ -8,8 +8,17 @@
               aria-label="Remove text filter <%= @search_params[:q] %>"><%= @search_params[:q] %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
     <% if @date_filter.label %>
-      <button type="button" class="button button--small" data-action="transactions--search#clearDates"
+      <button type="button" class="button button--small" data-action="transactions--search#remove" data-name="dates"
               aria-label="Remove date filter <%= @date_filter.label %>"><%= @date_filter.label %> <%= lucide_icon "x", size: 16 %></button>
+    <% end %>
+    <% { transaction_type: Transaction::AttributeFilter::LABELS, cleared_status: Transaction::AttributeFilter::STATUSES,
+         sources: Transaction::AttributeFilter::SOURCES }.each do |name, labels| %>
+      <% Array.wrap(@search_params[name]).each do |value| %>
+        <button type="button" class="button button--small" data-action="transactions--search#remove"
+                data-name="<%= name %>" data-value="<%= value %>" aria-label="Remove <%= labels.fetch(value) %> filter">
+          <%= labels.fetch(value) %> <%= lucide_icon "x", size: 16 %>
+        </button>
+      <% end %>
     <% end %>
     <% if @search_params.any? %>
       <button type="button" class="button button--text" data-action="transactions--search#clearAll">Clear all</button>

@@ -369,7 +369,8 @@ class TransactionsController < ApplicationController
 
     def set_search_query
       @date_filter = Transaction::DateFilter.new(params)
-      @search_params = @date_filter.params.dup
+      @attribute_filter = Transaction::AttributeFilter.new(params)
+      @search_params = @date_filter.params.merge(@attribute_filter.params)
       @search_params[:q] = params[:q] if params[:q].is_a?(String) && params[:q].present?
     end
 
@@ -404,6 +405,7 @@ class TransactionsController < ApplicationController
     # page and Turbo drops them silently.
     def visible_transactions(show_excluded:)
       scope = @date_filter.apply(Transaction::Search.call(current_user, @search_params[:q])).unmerged
+      scope = @attribute_filter.apply(scope, user: current_user)
       scope = scope.unexcluded unless show_excluded
       if @account
         scope = scope.where(src_account_id: @account.id).or(scope.where(dest_account_id: @account.id))
