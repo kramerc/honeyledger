@@ -148,7 +148,7 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
     assert_current_path transactions_path(to_date: "2025-01-31")
     assert_no_text "Salary Deposit"
     assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
-    page.execute_script("window.releaseCreate()")
+    page.execute_script("window.releaseResponse()")
     assert_field "transaction[description]", with: ""
     assert_text "Grocery Store"
     assert_no_text "Delayed payment"
@@ -164,10 +164,49 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
     click_button "Apply filters"
     assert_selector "#transactions template[data-dates='2026-02-01/2026-02-28']", visible: :all
     assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
-    page.execute_script("window.releaseCreate()")
+    page.execute_script("window.releaseResponse()")
     assert_field "transaction[description]", with: ""
     assert_text "No matching transactions"
     assert_no_text "Delayed payment"
+  end
+
+  test "a delayed edit cannot remove a row from a preset that has rolled over to its month" do
+    travel_to Time.utc(2026, 1, 31, 23, 50)
+    transactions(:one).update_column(:transacted_at, Time.current)
+    visit transactions_path(period: "this_month")
+    within("#transaction_#{transactions(:one).id}") do
+      find(".date-cell .cell-edit").click
+      fill_in "transaction[transacted_at]", with: Time.utc(2026, 2, 1)
+      hold_response { click_button "Save" }
+    end
+    travel_back
+    travel_to Time.utc(2026, 2, 1, 0, 10)
+    click_button "Filters"
+    click_button "Apply filters"
+    assert_selector "#transactions template[data-dates='2026-02-01/2026-02-28']", visible: :all
+    assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
+    assert_text "Grocery Store"
+
+    # Turbo applies a stream one repaint after this event, so wait past that.
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      document.addEventListener("turbo:before-stream-render", () => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50)))
+      }, { once: true })
+      window.releaseResponse()
+    JS
+    assert_text "Grocery Store"
+  end
+
+  test "editing an amount refreshes the totals of a list filtered only by date" do
+    visit transactions_path(to_date: "2025-01-31")
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "1 match Gross ledger amounts $50.00 USD"
+    within("#transaction_#{transactions(:one).id}") do
+      find(".description-cell .cell-edit").click
+      fill_in "transaction[amount]", with: "20.01"
+      click_button "Save"
+    end
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "1 match Gross ledger amounts $20.01 USD"
   end
 
   test "a preset left open past month end still drops a row that is edited" do
@@ -213,26 +252,30 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
 
   private
 
-    # Creates a transaction and holds only the response, after the database
-    # write, until the page calls window.releaseCreate().
     def create_with_held_response(description)
       fill_in "transaction[description]", with: description
       pick_account accounts(:asset_account).name, from: "From"
       pick_account accounts(:expense_account).name, from: "To"
       fill_in "transaction[amount]", with: "12.34"
+      hold_response { click_button "Create" }
+    end
+
+    # Holds only the response to the write made in the block, after the database
+    # write, until the page calls window.releaseResponse().
+    def hold_response
       page.execute_script(<<~JS)
         const originalFetch = window.fetch
         window.fetch = async (...args) => {
           const response = await originalFetch(...args)
-          if (args[1]?.method?.toUpperCase() === "POST" && new URL(response.url).pathname === "/transactions") {
+          if (!["GET", undefined].includes(args[1]?.method?.toUpperCase())) {
             window.fetch = originalFetch
-            await new Promise(resolve => { window.releaseCreate = resolve })
+            await new Promise(resolve => { window.releaseResponse = resolve })
           }
           return response
         }
       JS
-      click_button "Create"
-      assert_selector("body") { page.evaluate_script("typeof window.releaseCreate === 'function'") }
+      yield
+      page.document.assert_selector("body") { page.evaluate_script("typeof window.releaseResponse === 'function'") }
     end
 
     # The form and the URL helpers put the parameters in different orders.

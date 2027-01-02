@@ -124,17 +124,20 @@ export default class extends Controller {
   // runs. The composer and unrelated streams still render normally.
   guardRow(event) {
     const { newStream, render } = event.detail
-    const row = newStream.querySelector("template")?.content.querySelector("[data-transaction-query]")
-    const query = newStream.dataset.transactionQuery ?? row?.dataset.transactionQuery
-    if (query === undefined) return
+    const source = "transactionQuery" in newStream.dataset ? newStream :
+      newStream.querySelector("template")?.content.querySelector("[data-transaction-query]")
+    if (!source) return
 
-    // A preset keeps its parameters when it rolls over to other dates, so a row
-    // joining the list must match those too. Rows already listed need not, or a
-    // list left open past month end would ignore its own edits.
-    const dates = newStream.action === "before" ? row?.dataset.transactionDates : undefined
+    const { transactionQuery: query, transactionDates: dates } = source.dataset
     event.detail.render = stream => {
       const applied = this.conditionsTarget.dataset
-      if (query === applied.params && (dates === undefined || dates === applied.dates)) return render(stream)
+      if (query !== applied.params) return
+      // A preset keeps its parameters when it rolls over to later dates. A row
+      // joining the list must match those dates. A removal only must not predate
+      // them, so a list left open past month end still applies its own edits.
+      if (newStream.action === "before" && dates !== applied.dates) return
+      if (newStream.action === "remove" && dates < applied.dates) return
+      return render(stream)
     }
   }
 

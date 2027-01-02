@@ -1,5 +1,5 @@
 <% if @remove || @reposition %>
-  <%= turbo_stream_action_tag :remove, target: @transaction, data: { transaction_query: @search_params.to_json } %>
+  <%= turbo_stream_action_tag :remove, target: @transaction, data: { transaction_query: @search_params.to_json, transaction_dates: @date_filter.resolved_dates } %>
   <% if @reposition %>
     <%= render "insert", transaction: @transaction, preceding: @preceding %>
   <% end %>
