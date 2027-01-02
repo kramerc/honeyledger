@@ -37,6 +37,7 @@ Rails.application.routes.draw do
   end
   resources :categories
   resources :currencies, only: %i[ index show ]
+  resources :saved_searches, except: :new
   resources :transactions do
     member do
       post :unmerge

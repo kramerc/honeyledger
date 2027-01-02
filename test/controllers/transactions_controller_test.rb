@@ -12,6 +12,24 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "the summary refresh skips pagination" do
+    Transaction::Page.stub(:new, ->(*) { flunk "summary paginated" }) do
+      get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transaction_search_summary" }
+      assert_response :success
+    end
+  end
+
+  test "browsing, invalid dates and lazy pages skip search aggregation" do
+    Transaction::SearchSummary.stub(:call, ->(*) { flunk "unexpected summary" }) do
+      get transactions_url(from_date: "2025-02-30")
+      assert_response :success
+      get account_transactions_url(accounts(:asset_account), q: " ")
+      assert_response :success
+      get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transactions_page_next" }
+      assert_response :success
+    end
+  end
+
   test "search responds to the results frame and accepts only a string query" do
     get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transactions" }
     assert_response :success

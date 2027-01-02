@@ -92,3 +92,16 @@
     font-size: 1rem;
   }
 }
+
+.saved-searches {
+  margin-bottom: 16px;
+}
+
+.saved-searches summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.saved-searches .list-filter {
+  margin: 8px 0;
+}

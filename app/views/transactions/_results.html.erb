@@ -18,6 +18,7 @@
       <span class="text-error" role="alert"><%= @date_filter.error %></span>
     <% end %>
   </template>
+  <%= render "search_summary" if @summary %>
   <%= render "page", transactions: @transactions, next_cursor: @next_cursor %>
   <% if @search_params.any? && !@date_filter.error %>
     <div class="empty-state transaction-search-empty" role="status">

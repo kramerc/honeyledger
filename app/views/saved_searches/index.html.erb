@@ -1,0 +1,27 @@
+<% content_for :title, "Saved searches" %>
+<h1>Saved searches</h1>
+
+<% if @saved_searches.any? %>
+  <div class="data-table-wrap data-table-wrap--fit">
+    <table class="data-table">
+      <thead><tr><th>Search</th><th>Actions</th></tr></thead>
+      <tbody>
+        <% @saved_searches.each do |search| %>
+          <tr>
+            <td><%= link_to search.search_name, search, data: { turbo_prefetch: false } %></td>
+            <td>
+              <div class="table-actions">
+                <%= link_to "Rename", edit_saved_search_path(search) %>
+                <%= button_to "Delete", search, method: :delete, class: "button button--text button--danger-text",
+                      form: { data: { turbo_confirm: "Delete the saved search “#{search.search_name}”?" } } %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% else %>
+  <p class="empty-state">No saved searches yet. <%= link_to "Search transactions", transactions_path %> to save one.</p>
+<% end %>
+<p><%= link_to "Back to transactions", transactions_path %></p>

@@ -1,0 +1,14 @@
+<%# On the transactions list, transactions--search keeps the criteria named in the
+    data attribute in step with the URL as the search changes in place. %>
+<%= form_with model: search, class: "list-filter",
+      data: { search_criteria: (SavedSearch::QUERY_CRITERIA.join(" ") if search.new_record?) } do |form| %>
+  <% if search.new_record? %>
+    <% search.criteria.each do |key, value| %>
+      <%= hidden_field_tag key, value, id: nil %>
+    <% end %>
+  <% end %>
+  <%= form.label :search_name %>
+  <%= form.text_field :search_name, required: true, maxlength: 100 %>
+  <%= form.button search.new_record? ? "Save search" : "Rename search", class: "button button--primary" %>
+  <%= link_to "Cancel", cancel_path, class: "button" if local_assigns[:cancel_path] %>
+<% end %>

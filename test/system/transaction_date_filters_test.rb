@@ -28,6 +28,7 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
     click_button "Clear all"
     assert_current_path transactions_path
     assert_text "Salary Deposit"
+    assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
     page.go_back
     assert_text "Grocery Store"
     assert_no_text "Salary Deposit"

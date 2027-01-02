@@ -12,6 +12,12 @@
                   turbo:before-stream-render@document->transactions--search#guardRow">
   <%= render "filters" %>
 
+  <details class="saved-searches">
+    <summary>Saved searches</summary>
+    <%= render "saved_searches/form", search: SavedSearch.new(criteria: SavedSearch.criteria_from(params)) %>
+    <%= link_to "View saved searches", saved_searches_path %>
+  </details>
+
   <div class="transactions" data-controller="disclosure" data-disclosure-open-class="transactions--composing">
     <%# Phones keep the new-transaction form folded away behind this button;
         on wider screens it is hidden and the form is always shown. %>

@@ -1295,3 +1295,14 @@
 #transactions:has(.transaction, .transactions-loading) .transaction-search-empty {
   display: none;
 }
+
+.transaction-search-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--divider);
+  color: var(--bark-medium);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
