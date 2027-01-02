@@ -11,12 +11,12 @@ class TransactionsController < ApplicationController
   def index
     @show_excluded = params[:show_excluded] == "1"
     matches = visible_transactions(show_excluded: @show_excluded)
-    scope = matches.includes(:category, :src_account, :dest_account, :currency, :fx_currency, transaction_sources: :sourceable, merged_sources: [ :src_account, :dest_account, { transaction_sources: :sourceable } ])
+    scope = matches.preload(:category, :src_account, :dest_account, :currency, :fx_currency, transaction_sources: :sourceable, merged_sources: [ :src_account, :dest_account, { transaction_sources: :sourceable } ])
       .order(Transaction::Page::ORDER)
 
     respond_to do |format|
       format.html do
-        if @search_params.any? && !@date_filter.error && !page_frame_request?
+        if @search_params.any? && @filter_errors.empty? && !page_frame_request?
           @summary = Transaction::SearchSummary.call(matches)
           if request.headers["Turbo-Frame"] == "transaction_search_summary"
             return render partial: "search_summary", layout: false
@@ -45,8 +45,8 @@ class TransactionsController < ApplicationController
       end
       format.json do
         # The page shows this message inline; an empty list would hide it here.
-        if @date_filter.error
-          render json: { dates: [ @date_filter.error ] }, status: :unprocessable_entity
+        if @filter_errors.any?
+          render json: @filter_errors, status: :unprocessable_entity
         else
           @transactions = scope
         end
@@ -369,7 +369,10 @@ class TransactionsController < ApplicationController
 
     def set_search_query
       @date_filter = Transaction::DateFilter.new(params)
-      @search_params = @date_filter.params.dup
+      @amount_filter = Transaction::AmountFilter.new(params)
+      @filter_errors = @amount_filter.errors.dup
+      @filter_errors[:dates] = [ @date_filter.error ] if @date_filter.error
+      @search_params = @date_filter.params.merge(@amount_filter.params)
       @search_params[:q] = params[:q] if params[:q].is_a?(String) && params[:q].present?
     end
 
@@ -404,6 +407,7 @@ class TransactionsController < ApplicationController
     # page and Turbo drops them silently.
     def visible_transactions(show_excluded:)
       scope = @date_filter.apply(Transaction::Search.call(current_user, @search_params[:q])).unmerged
+      scope = @amount_filter.apply(scope)
       scope = scope.unexcluded unless show_excluded
       if @account
         scope = scope.where(src_account_id: @account.id).or(scope.where(dest_account_id: @account.id))

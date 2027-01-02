@@ -35,6 +35,16 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an exact amount keeps every decimal place when saved and reopened" do
+    criteria = { exact_amount: "1.000000000000000001", currency: "ETH" }
+    post saved_searches_path, params: criteria.merge(saved_search: { search_name: "Exact charge" })
+    assert_redirected_to saved_searches_path
+    search = @user.saved_searches.find_by!(search_name: "Exact charge")
+    assert_equal criteria.stringify_keys, search.criteria
+    get saved_search_path(search)
+    assert_redirected_to transactions_path(criteria)
+  end
+
   test "rename changes only the name and deletion removes the search" do
     get saved_searches_path
     assert_response :success
