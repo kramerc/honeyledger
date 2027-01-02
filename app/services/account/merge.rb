@@ -35,6 +35,9 @@ class Account::Merge
       # Likewise their CSV uploads, whose rows are the source of imported transactions.
       Csv::Import.where(account_id: source_ids).update_all(account_id: @target.id)
 
+      # A search saved on a source account follows its transactions to the target.
+      SavedSearch.repoint_accounts(@user, from: source_ids, to: @target.id)
+
       # Only the target's balance changes: every moved transaction keeps its balance-sheet
       # counterpart (and per-row amount) on the other side, so those balances stay correct.
       @target.reset_balance

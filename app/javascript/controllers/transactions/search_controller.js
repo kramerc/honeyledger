@@ -43,16 +43,23 @@ export default class extends Controller {
   }
 
   // Use the applied query, not a pending keystroke, for the composer,
-  // inline edits and bulk forms that Turbo submits from this list.
+  // inline edits, bulk forms and saved searches. Clear stale hidden values.
+  // The saved search form lists every criterion it stores, not just the query.
   applyQuery(event) {
     const data = event.formData
-    if (event.target === this.inputTarget.form) {
-      const query = this.inputTarget.value.trim()
-      if (query) data.set("q", query)
-      else data.delete("q")
-    } else if (this.query) {
-      data.set("q", this.query)
+    const criteria = event.target.dataset.searchCriteria
+    if (criteria) {
+      const applied = new URLSearchParams(location.search)
+      for (const name of criteria.split(" ")) {
+        if (applied.get(name)) data.set(name, applied.get(name))
+        else data.delete(name)
+      }
+      return
     }
+
+    const query = event.target === this.inputTarget.form ? this.inputTarget.value.trim() : this.query
+    if (query) data.set("q", query)
+    else data.delete("q")
   }
 
   // Different searches share row IDs and the end marker. Turbo waits for
