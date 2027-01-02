@@ -164,7 +164,7 @@ From and To in the transaction form are text fields that filter a grouped list (
 ### Transaction search
 
 - Use the shared `.list-filter` search field above both transaction lists. It fills the line on phones. Keep the excluded-transactions link alongside it on wider screens.
-- Search the full ledger within the current account and visibility settings. Match a literal phrase in the description, either account name or category, ignoring case.
+- Search the full ledger within the current account and visibility settings. Match a literal phrase in the description, either account name or category, ignoring case. Also match the imported wording of the row's sources, including those of merged originals: descriptions, merchant names and wallet counterparty addresses, never raw payloads. Such a row keeps its own description, so the matching text may not be on screen.
 - Typing pauses for 300 ms before submitting. Enter submits immediately, / focuses the field outside editors, and Escape clears it. Refreshing results clears bulk selection and keeps the new-transaction draft in place.
 
 ### Accounts list: filter and combine
