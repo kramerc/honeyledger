@@ -34,6 +34,47 @@ class TransactionSearchTest < ApplicationSystemTestCase
     assert_selector "#transaction_search_summary", exact_text: "0 matches"
   end
 
+  test "going back to an earlier search after an edit shows the edited amount" do
+    visit transactions_path(q: "Grocery")
+    assert_selector "#transaction_search_summary", text: "$50.00 USD"
+    fill_in "Search transactions", with: "Asset Account"
+    find_field("Search transactions").send_keys(:enter)
+    assert_selector "#transaction_search_summary", text: "$2,550.00 USD"
+    within("#transaction_#{transactions(:one).id}") do
+      find(".description-cell .cell-edit").click
+      fill_in "transaction[amount]", with: "20.01"
+      click_button "Save"
+    end
+    assert_selector "#transaction_search_summary", text: "$2,520.01 USD"
+
+    page.go_back
+    assert_current_path transactions_path(q: "Grocery")
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "1 match Gross ledger amounts $20.01 USD"
+    assert_selector "#transaction_#{transactions(:one).id}", text: "$20.01"
+  end
+
+  test "refreshed totals keep the account and excluded filters" do
+    account = accounts(:asset_account)
+    TransactionSource.create!(ledger_transaction: transactions(:one), sourceable: simplefin_transactions(:transaction_one))
+    # Matches the search but belongs to another account.
+    transactions(:one).dup.update!(src_account: accounts(:linked_asset), description: "Account elsewhere")
+
+    visit account_transactions_path(account, q: "Account")
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "2 matches Gross ledger amounts $2,550.00 USD"
+    find("#transaction_#{transactions(:one).id} .selection-checkbox").click
+    click_button "Exclude"
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "1 match Gross ledger amounts $2,500.00 USD"
+
+    visit account_transactions_path(account, q: "Account", show_excluded: 1)
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "2 matches Gross ledger amounts $2,550.00 USD"
+    within("#transaction_#{transactions(:two).id}") do
+      find(".description-cell .cell-edit").click
+      fill_in "transaction[amount]", with: "100"
+      click_button "Save"
+    end
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "2 matches Gross ledger amounts $150.00 USD"
+  end
+
   test "typing filters the full list, resets selection and preserves a draft" do
     visit transactions_path
     fill_in "transaction[description]", with: "Draft / payment"

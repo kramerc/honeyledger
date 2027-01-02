@@ -69,6 +69,12 @@ export default class extends Controller {
     }
   }
 
+  // Turbo keeps its page snapshots after a form answered with streams, so
+  // going back to an earlier search would show its old rows and totals.
+  forgetSnapshots({ detail: { success, formSubmission } }) {
+    if (success && !formSubmission.isSafe) Turbo.cache.clear()
+  }
+
   loaded() {
     const url = new URL(this.toggleTarget.href)
     if (this.query) url.searchParams.set("q", this.query)
