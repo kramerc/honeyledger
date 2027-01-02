@@ -18,6 +18,14 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[amount currency], response.parsed_body.keys.sort
   end
 
+  test "null bytes in a currency produce a validation error before the currency lookup" do
+    [ "US\0D", "USD\0" ].each do |code|
+      get transactions_url(format: :json, currency: code)
+      assert_response :unprocessable_entity
+      assert_equal [ "Choose a valid currency." ], response.parsed_body["currency"]
+    end
+  end
+
   test "should get index" do
     get transactions_url
     assert_response :success

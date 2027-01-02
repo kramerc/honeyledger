@@ -57,6 +57,31 @@ class TransactionAmountFiltersTest < ApplicationSystemTestCase
     assert_field "Exact amount", with: ""
   end
 
+  test "merging and unmerging keep the pasted amount, currency and matching totals" do
+    transactions(:two).update!(dest_account: accounts(:linked_asset), amount_minor: 5000)
+    transactions(:one).dup.update!(description: "Outside range", amount_minor: 5001)
+    path = transactions_path(exact_amount: "$50.00", currency: "USD")
+    visit path
+    all("#transactions .selection-checkbox", count: 2).each(&:click)
+    click_button "Merge into Transfer"
+    fill_in "merge_description", with: "Combined payment"
+    click_button "Confirm Merge"
+    assert_selector "#transactions .transaction", count: 1, text: "Combined payment"
+    assert_selector "#transaction_search_summary", text: "1 match Gross ledger amounts $50.00 USD", normalize_ws: true
+    assert_current_path path
+
+    within("#transaction_#{transactions(:one).reload.merged_into_id}") do
+      find(".menu-trigger").click
+      accept_confirm { click_link "Unmerge" }
+    end
+    assert_selector "#transaction_search_summary", text: "2 matches Gross ledger amounts $100.00 USD", normalize_ws: true
+    assert_text "Grocery Store"
+    assert_text "Salary Deposit"
+    assert_no_text "Outside range"
+    assert_no_text "Combined payment"
+    assert_current_path path
+  end
+
   test "lazy pages, totals and inline edits use the same amount filter" do
     transactions(:one).dup.update!(description: "Older charge", transacted_at: 10.days.ago)
     Transaction::Page.stub(:size, 1) do

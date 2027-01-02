@@ -18,3 +18,5 @@ Rails.application.config.filter_parameters += [ /\Aidentifier\z/ ]
 # exact match covers request parameters, SQL binds and #inspect alike: bind
 # logging sees only the bare column name and ignores a model's own filters.
 Rails.application.config.filter_parameters += [ /\Aq\z/, /\Acriteria\z/, /\Asearch_name\z/ ]
+
+Rails.application.config.filter_parameters += [ /\Aexact_amount\z/, /\Amin_amount\z/, /\Amax_amount\z/ ]

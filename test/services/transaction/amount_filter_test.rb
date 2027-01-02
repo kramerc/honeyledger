@@ -17,6 +17,16 @@ class Transaction::AmountFilterTest < ActiveSupport::TestCase
     assert_empty matches(exact_amount: "30")
   end
 
+  test "pasted ledger amounts accept known prefixes and strictly grouped thousands" do
+    assert_equal [ @second.id ], matches(exact_amount: "$2,500.00")
+    assert_equal [ @second.id ], matches(min_amount: "2,499.999", max_amount: "$2,500.00")
+    @first.update_columns(currency_id: currencies(:eth).id, amount_minor: 10**18 + 1)
+    assert_equal [ @first.id ], matches(exact_amount: "Ξ1.000000000000000001")
+    %w[2,50 2,5,00 25,00.00 ?2500 $2.500,00].each do |value|
+      assert_equal "Invalid amount", Transaction::AmountFilter.new(exact_amount: value).label
+    end
+  end
+
   test "bounds between minor units are never rounded" do
     @second.update_columns(currency_id: currencies(:jpy).id, amount_minor: 51)
     assert_empty matches(exact_amount: "50.001")

@@ -4,7 +4,9 @@ class SavedSearchTest < ActiveSupport::TestCase
   test "the search name and criteria are filtered from request logs" do
     filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
     filtered = filter.filter("saved_search" => { "search_name" => "Private" }, "criteria" => { "q" => "Private" },
-      "account" => { "name" => "Visible" })
+      "exact_amount" => "100", "min_amount" => "1", "max_amount" => "200", "account" => { "name" => "Visible" })
+
+    %w[exact_amount min_amount max_amount].each { |key| assert_equal "[FILTERED]", filtered[key] }
 
     assert_equal "[FILTERED]", filtered["saved_search"]["search_name"]
     assert_equal "[FILTERED]", filtered["criteria"]
