@@ -17,6 +17,15 @@ class T3ProjectFileTest < ActiveSupport::TestCase
     assert_equal false, setup_script["async"]
   end
 
+  test "resetting the demo before starting the dev server is opt-in" do
+    server = @scripts.find { |script| script["name"] == "Dev server" }
+    demo = @scripts.find { |script| script["name"] == "Reset demo and start dev server" }
+
+    assert_equal "bin/dev", server.fetch("command")
+    assert_equal "bin/rails demo:seed && bin/dev", demo.fetch("command")
+    assert demo["stopOnSettle"]
+  end
+
   test "every script runs an executable from this repository" do
     @scripts.each do |script|
       executable = script.fetch("command").split.first

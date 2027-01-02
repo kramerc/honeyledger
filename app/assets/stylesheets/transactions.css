@@ -38,7 +38,7 @@
   display: grid;
   grid-template-columns:
     32px                      /* Select */
-    minmax(160px, 2fr)        /* Date */
+    minmax(190px, 2fr)        /* Date */
     minmax(112px, 1.2fr)      /* Type */
     minmax(80px,  2fr)        /* Description */
     minmax(90px,  1.5fr)      /* From */
@@ -58,7 +58,7 @@
   .transactions .row {
     grid-template-columns:
       32px                      /* Select */
-      minmax(160px, 2fr)        /* Date */
+      minmax(190px, 2fr)        /* Date */
       minmax(112px, 1.2fr)      /* Type */
                                 /* Description — hidden */
       minmax(90px,  1.5fr)      /* From */
@@ -184,6 +184,13 @@
   border: 1px solid var(--divider);
   border-radius: 4px;
   font-size: 0.8rem;
+}
+
+/* iPadOS gives native date controls a minimum size larger than the cell. */
+.transactions form input[type="datetime-local"] {
+  appearance: none;
+  min-width: 0;
+  min-height: 0;
 }
 
 /* Form actions (Create, Save, Cancel): square icon buttons
