@@ -53,6 +53,26 @@ class TransactionSearchTest < ApplicationSystemTestCase
     assert_selector "#transaction_#{transactions(:one).id}", text: "$20.01"
   end
 
+  test "back from a standalone edit reloads the search rows and gross amount" do
+    purchase = transactions(:one)
+    visit transactions_path(q: "Grocery")
+    assert_selector "#transaction_search_summary", text: "$50.00 USD"
+
+    # A Turbo visit caches the search for restoration on Back.
+    page.execute_script("Turbo.visit(arguments[0])", transaction_path(purchase))
+    assert_current_path transaction_path(purchase)
+    assert_no_selector "#transactions"
+    find(".transaction .description-cell .cell-edit").click
+    fill_in "transaction[amount]", with: "20.01", fill_options: { clear: :backspace }
+    click_button "Save"
+    assert_selector ".transaction .row.show", text: "$20.01"
+
+    page.go_back
+    assert_current_path transactions_path(q: "Grocery")
+    assert_selector "#transaction_search_summary", text: "$20.01 USD"
+    assert_selector "#transaction_#{purchase.id}", text: "$20.01"
+  end
+
   test "refreshed totals keep the account and excluded filters" do
     account = accounts(:asset_account)
     TransactionSource.create!(ledger_transaction: transactions(:one), sourceable: simplefin_transactions(:transaction_one))
