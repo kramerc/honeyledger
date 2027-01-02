@@ -78,7 +78,9 @@ bin/dev
 
 It listens on <http://localhost:3000>, or the next free port if that one is taken. Linked Git worktrees each get their own port, printed at startup, and their own databases. Sign up for an account in the app to get started.
 
-To look around with sample data instead, run:
+In T3 Code, choose **Reset demo and start dev server** to create or replace the demo user before starting the server. Choose **Dev server** on later launches to keep your changes. If the new action is missing, import it from [`t3.json`](t3.json) in the project settings.
+
+To seed the demo from a terminal without starting a server, run:
 
 ```
 bin/rails demo:seed

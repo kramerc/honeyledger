@@ -15,6 +15,12 @@
       "stopOnSettle": true
     },
     {
+      "name": "Reset demo and start dev server",
+      "command": "bin/rails demo:seed && bin/dev",
+      "icon": "play",
+      "stopOnSettle": true
+    },
+    {
       "name": "Tests",
       "command": "bin/rails test",
       "icon": "test"
