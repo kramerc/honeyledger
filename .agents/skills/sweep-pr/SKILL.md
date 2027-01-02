@@ -1,9 +1,8 @@
 ---
 name: sweep-pr
-description: Run the bounded review sweep on a pull request — gates, one concurrent Copilot + Codex round, adjudicate every finding in the ledger comment, fix in one batch, verify the delta locally, stop by rule.
+description: Run the bounded review sweep on a pull request — gates, one concurrent Copilot + Codex round, adjudicate every finding in the ledger comment, fix in one batch, verify the delta locally, stop by rule. Use when asked to sweep a PR, or when a brief or handoff calls for a review sweep; not for every PR that is opened or pushed.
 # The keys below are read by Claude Code and ignored by other agents.
 argument-hint: <pr-number>
-disable-model-invocation: true
 allowed-tools: Bash(bin/sweep-pr:*) Bash(gh pr:*) Bash(gh api:*) Bash(git:*) Bash(bin/rails test:*) Bash(bin/rubocop:*) Bash(bin/brakeman:*) Bash(bin/bundler-audit:*) Bash(bin/importmap:*) Read Edit Write Agent
 ---
 
