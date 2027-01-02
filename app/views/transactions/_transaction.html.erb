@@ -6,6 +6,7 @@
 <%= turbo_frame_tag transaction do %>
   <div class="transaction" data-controller="transactions--row" data-transactions--row-id-value="<%= transaction.id %>"
        data-transaction-query="<%= @search_params.to_json %>"
+       data-transaction-dates="<%= @date_filter.resolved_dates %>"
        data-page-cursor="<%= Transaction::Page::Cursor.after(transaction).to_params.to_query %>"
        data-selection-excluded="<%= transaction.excluded? %>"
        data-selection-excludable="<%= transaction.excludable? %>"

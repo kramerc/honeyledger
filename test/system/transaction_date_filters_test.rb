@@ -139,25 +139,7 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
 
   test "a delayed create cannot insert into a list showing different dates" do
     visit transactions_path(from_date: "2025-01-01")
-    fill_in "transaction[description]", with: "Delayed payment"
-    pick_account accounts(:asset_account).name, from: "From"
-    pick_account accounts(:expense_account).name, from: "To"
-    fill_in "transaction[amount]", with: "12.34"
-
-    # Hold only the response, after the database write.
-    page.execute_script(<<~JS)
-      const originalFetch = window.fetch
-      window.fetch = async (...args) => {
-        const response = await originalFetch(...args)
-        if (args[1]?.method?.toUpperCase() === "POST" && new URL(response.url).pathname === "/transactions") {
-          window.fetch = originalFetch
-          await new Promise(resolve => { window.releaseCreate = resolve })
-        }
-        return response
-      }
-    JS
-    click_button "Create"
-    assert_selector("body") { page.evaluate_script("typeof window.releaseCreate === 'function'") }
+    create_with_held_response "Delayed payment"
     click_button "Filters"
     fill_in "Start date", with: ""
     fill_in "End date", with: Date.new(2025, 1, 31)
@@ -171,7 +153,86 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
     assert_no_text "Delayed payment"
   end
 
+  test "a delayed create cannot join a preset that has rolled over to another month" do
+    travel_to Time.utc(2026, 1, 31, 23, 50)
+    visit transactions_path(period: "this_month")
+    create_with_held_response "Delayed payment"
+    travel_back
+    travel_to Time.utc(2026, 2, 1, 0, 10)
+    click_button "Filters"
+    click_button "Apply filters"
+    assert_selector "#transactions template[data-dates='2026-02-01/2026-02-28']", visible: :all
+    assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
+    page.execute_script("window.releaseCreate()")
+    assert_field "transaction[description]", with: ""
+    assert_text "No matching transactions"
+    assert_no_text "Delayed payment"
+  end
+
+  test "a preset left open past month end still drops a row that is edited" do
+    travel_to Time.utc(2026, 1, 31, 23, 50)
+    transactions(:one).update_column(:transacted_at, Time.current)
+    visit transactions_path(period: "this_month")
+    travel_back
+    travel_to Time.utc(2026, 2, 1, 0, 10)
+    within("#transaction_#{transactions(:one).id}") do
+      find(".description-cell .cell-edit").click
+      fill_in "transaction[description]", with: "Renamed payment"
+      click_button "Save"
+    end
+    assert_text "No matching transactions"
+    assert_equal "Renamed payment", transactions(:one).reload.description
+  end
+
+  test "merging and unmerging only list the transactions inside the dates" do
+    withdrawal = transactions(:one)
+    deposit = transactions(:two)
+    withdrawal.update!(description: "January leg")
+    deposit.update!(description: "February leg", dest_account: accounts(:linked_asset), amount_minor: withdrawal.amount_minor)
+    visit transactions_path(from_date: "2025-01-31", to_date: "2025-02-01")
+    all("#transactions .selection-checkbox", count: 2).each(&:click)
+    click_button "Merge into Transfer"
+    fill_in "merge_description", with: "March transfer"
+    fill_in "merge_transacted_at", with: Time.zone.local(2025, 3, 1, 12)
+    click_button "Confirm Merge"
+    assert_text "No matching transactions"
+    assert_no_text "March transfer"
+
+    merged = withdrawal.reload.merged_into
+    merged.update!(transacted_at: Time.zone.local(2025, 1, 31, 12))
+    visit transactions_path(to_date: "2025-01-31")
+    within("#transaction_#{merged.id}") do
+      find(".menu-trigger").click
+      accept_confirm { click_link "Unmerge" }
+    end
+    assert_selector "#transactions .transaction", count: 1, text: "January leg"
+    assert_no_text "February leg"
+    assert_no_text "March transfer"
+  end
+
   private
+
+    # Creates a transaction and holds only the response, after the database
+    # write, until the page calls window.releaseCreate().
+    def create_with_held_response(description)
+      fill_in "transaction[description]", with: description
+      pick_account accounts(:asset_account).name, from: "From"
+      pick_account accounts(:expense_account).name, from: "To"
+      fill_in "transaction[amount]", with: "12.34"
+      page.execute_script(<<~JS)
+        const originalFetch = window.fetch
+        window.fetch = async (...args) => {
+          const response = await originalFetch(...args)
+          if (args[1]?.method?.toUpperCase() === "POST" && new URL(response.url).pathname === "/transactions") {
+            window.fetch = originalFetch
+            await new Promise(resolve => { window.releaseCreate = resolve })
+          }
+          return response
+        }
+      JS
+      click_button "Create"
+      assert_selector("body") { page.evaluate_script("typeof window.releaseCreate === 'function'") }
+    end
 
     # The form and the URL helpers put the parameters in different orders.
     def assert_filters(expected)

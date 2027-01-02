@@ -14,6 +14,8 @@ class Transaction::DateFilterTest < ActiveSupport::TestCase
     previous = Transaction::DateFilter.new({ period: "last_month", from_date: "2026-01-01" }, today:)
     assert_equal({ period: "last_month" }, previous.params)
     assert_equal "Last month", previous.label
+    assert_equal "2025-12-01/2025-12-31", previous.resolved_dates
+    assert_equal "2026-01-01/2026-01-31", Transaction::DateFilter.new(previous.params, today: today.next_month).resolved_dates
     assert_equal [ @first ], previous.apply(@scope)
     assert_equal [ @last ], Transaction::DateFilter.new(previous.params.stringify_keys, today: today.next_month).apply(@scope)
     assert_equal [ @last ], Transaction::DateFilter.new({ period: "this_month" }, today:).apply(@scope)

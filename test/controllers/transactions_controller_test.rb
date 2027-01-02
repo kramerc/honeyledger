@@ -186,8 +186,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
 
     post unmerge_transaction_url(withdrawal.reload.merged_into, to_date: "2025-01-31"), as: :turbo_stream
     assert_response :success
-    assert_includes response.body, "January leg"
-    assert_not_includes response.body, "February leg"
+    assert_equal 1, response.body.scan(%(action="before")).size
   end
 
   test "an update on the index that moves the row re-inserts it at its new position" do

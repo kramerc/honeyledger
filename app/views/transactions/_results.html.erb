@@ -1,7 +1,8 @@
 <%= turbo_frame_tag :transactions,
       data: { action: "turbo:frame-load->transactions--search#loaded:self turbo:before-frame-render->transactions--selection#cancel:self" } do %>
   <%# Refresh the applied conditions alongside the rows without replacing the focused search field. %>
-  <template data-transactions--search-target="conditions" data-params="<%= @search_params.to_json %>">
+  <template data-transactions--search-target="conditions" data-params="<%= @search_params.to_json %>"
+            data-dates="<%= @date_filter.resolved_dates %>">
     <% if @search_params[:q] %>
       <button type="button" class="button button--small" data-action="transactions--search#clear"
               aria-label="Remove text filter <%= @search_params[:q] %>"><%= @search_params[:q] %> <%= lucide_icon "x", size: 16 %></button>

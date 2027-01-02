@@ -35,6 +35,12 @@ class Transaction::DateFilter
     scope.where(transacted_at: @first&.in_time_zone...@last&.next_day&.in_time_zone)
   end
 
+  # The calendar days a preset stands for right now. Unlike params, this tells
+  # apart two lists showing the same preset before and after it rolled over.
+  def resolved_dates
+    "#{@first}/#{@last}"
+  end
+
   def label
     return "Invalid dates" if error
     return PRESETS[params[:period]] if params[:period]
