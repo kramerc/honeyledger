@@ -2,13 +2,13 @@
       method: :get, role: "search", class: "list-filter transaction-filters", html: { novalidate: true },
       data: { controller: "disclosure", disclosure_open_class: "filters-open",
               turbo_frame: "transactions", turbo_action: "advance",
-              action: "submit->transactions--search#submit" } do %>
+              action: "submit->transactions--search#submit turbo:submit-start->transactions--search#started turbo:submit-end->transactions--search#finished" } do %>
   <%= hidden_field_tag :show_excluded, 1 if @show_excluded %>
   <%= search_field_tag :q, @search_params[:q], placeholder: "Search transactions", aria: { label: "Search transactions" },
         autocomplete: "off", data: { transactions__search_target: "input",
           action: "input->transactions--search#schedule keydown.enter->transactions--search#search keydown.esc->transactions--search#clear" } %>
   <button type="button" class="button" aria-expanded="false" aria-controls="transaction-filter-panel"
-          data-disclosure-target="button" data-transactions--search-target="filters" data-action="disclosure#toggle">Filters</button>
+          data-disclosure-target="button" data-transactions--search-target="filters" data-action="disclosure#toggle transactions--search#prepareChoices">Filters</button>
   <%= link_to (@show_excluded ? "Hide excluded transactions" : "Show excluded transactions"),
         transactions_page_path(account: @account, show_excluded: !@show_excluded),
         data: { transactions__search_target: "toggle" } %>
@@ -23,7 +23,7 @@
     <label>End date
       <%= date_field_tag :to_date, @search_params[:to_date], data: { action: "input->transactions--search#customDates" } %>
     </label>
-    <div class="filter-choices">
+    <div class="filter-choices" data-accounts="<%= @filter_accounts.to_json %>">
       <% Transaction::ReferenceFilter::LABELS.each do |key, label| %>
         <fieldset data-filter-name="<%= key %>">
           <legend><%= label %></legend>
@@ -32,12 +32,9 @@
           <div>
             <% if key == :category_ids %>
               <label><%= check_box_tag "category_ids[]", Transaction::ReferenceFilter::UNCATEGORIZED, false, id: nil %> Uncategorized</label>
-            <% end %>
-            <% (key == :category_ids ? @categories : @filter_accounts).each do |record| %>
-              <label>
-                <%= check_box_tag "#{key}[]", record.id, false, id: nil %>
-                <%= record.name %><%= " (#{record.kind})" if record.is_a?(Account) %>
-              </label>
+              <% @categories.each do |category| %>
+                <label><%= check_box_tag "category_ids[]", category.id, false, id: nil %> <%= category.name %></label>
+              <% end %>
             <% end %>
           </div>
         </fieldset>

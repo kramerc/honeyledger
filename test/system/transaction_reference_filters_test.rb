@@ -62,6 +62,56 @@ class TransactionReferenceFiltersTest < ApplicationSystemTestCase
     assert_current_path saved_searches_path
   end
 
+  test "applying changes preserves missing IDs until explicitly removed" do
+    @category.destroy!
+    visit transactions_path(category_ids: [ @category.id ], account_ids: [ accounts(:two).id ])
+    click_button "Filters"
+    fill_in "End date", with: Date.current
+    click_button "Apply filters"
+    assert_button "Through #{Date.current}"
+    assert_button "Account: Unavailable account"
+    assert_button "Category: Unavailable category"
+    assert_text "No matching transactions"
+    click_button "Category: Unavailable category"
+    assert_no_button "Category: Unavailable category"
+    assert_text "No matching transactions"
+    click_button "Clear all"
+    assert_current_path transactions_path
+    assert_text "Grocery Store"
+  end
+
+  test "the closed panel defers account boxes and chips distinguish account kinds" do
+    accounts(:expense_account).update!(name: "Sample Vendor")
+    accounts(:revenue_account).update!(name: "Sample Vendor")
+    visit transactions_path(account_ids: [ accounts(:expense_account).id, accounts(:revenue_account).id ])
+    assert_no_selector "#transaction-filter-panel [name='account_ids[]']", visible: :all
+    assert_button "Account: Sample Vendor (expense)"
+    assert_button "Account: Sample Vendor (revenue)"
+    click_button "Filters"
+    within("[data-filter-name=account_ids]") do
+      assert_checked_field "Sample Vendor (expense)"
+      assert_checked_field "Sample Vendor (revenue)"
+    end
+  end
+
+  test "rapid chip removals and text after Apply build on the in-flight search" do
+    visit transactions_path(account_ids: [ accounts(:asset_account).id, accounts(:expense_account).id, accounts(:revenue_account).id ])
+    hold_next_search
+    click_button "Account: Asset Account"
+    click_button "Account: Expense Account"
+    assert_current_path transactions_path(account_ids: [ accounts(:revenue_account).id ])
+    assert_no_button "Account: Asset Account"
+    assert_no_button "Account: Expense Account"
+    click_button "Filters"
+    check "Uncategorized"
+    hold_next_search
+    click_button "Apply filters"
+    find_field("Search transactions").send_keys("Salary", :enter)
+    assert_button "Salary"
+    assert_button "Category: Uncategorized"
+    assert_text "Salary Deposit"
+  end
+
   test "a category edit removes the row and refreshes totals" do
     visit transactions_path(category_ids: [ categories(:one).id, @category.id ])
     within("#transaction_#{transactions(:one).id}") do
@@ -93,4 +143,18 @@ class TransactionReferenceFiltersTest < ApplicationSystemTestCase
     assert_button "From: Asset Account"
     assert_button "To: Expense Account"
   end
+
+  private
+    def hold_next_search
+      page.execute_script(<<~JS)
+        const original = window.fetch
+        window.fetch = (url, options) => {
+          if (new Headers(options.headers).get("Turbo-Frame") !== "transactions") return original(url, options)
+          window.fetch = original
+          return new Promise((resolve, reject) => {
+            options.signal.addEventListener("abort", () => reject(options.signal.reason))
+          })
+        }
+      JS
+    end
 end

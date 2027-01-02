@@ -48,11 +48,12 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     category.destroy!
     get saved_search_path(search)
     assert_redirected_to saved_searches_path
-    assert flash[:alert].present?
+    assert_includes flash[:alert], "category is no longer available"
   end
 
   test "foreign references cannot be saved or reopened, including alongside uncategorized" do
-    [ { category_ids: [ "uncategorized", categories(:two).id ] }, { to_account_ids: [ accounts(:two).id ] } ].each do |criteria|
+    { "category" => { category_ids: [ "uncategorized", categories(:two).id ] },
+      "account" => { to_account_ids: [ accounts(:two).id ] } }.each do |kind, criteria|
       assert_no_difference "SavedSearch.count" do
         post saved_searches_path, params: criteria.merge(saved_search: { search_name: "Other" })
         assert_response :unprocessable_entity
@@ -60,7 +61,7 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
       @search.update_column(:criteria, criteria)
       get saved_search_path(@search)
       assert_redirected_to saved_searches_path
-      assert flash[:alert].present?
+      assert_includes flash[:alert], "#{kind} is no longer available"
     end
   end
 

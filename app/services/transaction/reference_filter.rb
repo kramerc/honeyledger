@@ -42,7 +42,8 @@ class Transaction::ReferenceFilter
       return "Uncategorized" if id == UNCATEGORIZED
       @categories[id]&.name || "Unavailable category"
     else
-      @accounts[id]&.name || "Unavailable account"
+      account = @accounts[id]
+      account ? "#{account.name} (#{account.kind})" : "Unavailable account"
     end
   end
 end

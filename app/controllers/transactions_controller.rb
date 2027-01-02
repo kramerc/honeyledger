@@ -40,13 +40,17 @@ class TransactionsController < ApplicationController
           }
         else
           @new_transaction = build_new_transaction
-          @filter_accounts = current_user.accounts.select(:id, :name, :kind).order(:name, :kind)
+          @filter_accounts = current_user.accounts.order(:name, :kind).pluck(:id, :name, :kind).map do |id, name, kind|
+            [ id.to_s, "#{name} (#{kind})" ]
+          end
           set_form_collections
         end
       end
       format.json do
         # The page shows this message inline; an empty list would hide it here.
-        if @date_filter.error
+        if @reference_filter.missing
+          render json: { filters: [ "A selected account or category is unavailable." ] }, status: :unprocessable_entity
+        elsif @date_filter.error
           render json: { dates: [ @date_filter.error ] }, status: :unprocessable_entity
         else
           @transactions = scope

@@ -30,6 +30,15 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "unavailable account or category filters return the same generic JSON error" do
+    [ { category_ids: [ categories(:two).id ] }, { account_ids: [ accounts(:two).id ] },
+      { category_ids: [ "uncategorized", "0" ] } ].each do |filters|
+      get transactions_url(format: :json, **filters)
+      assert_response :unprocessable_entity
+      assert_equal({ "filters" => [ "A selected account or category is unavailable." ] }, response.parsed_body)
+    end
+  end
+
   test "the summary refresh skips pagination" do
     Transaction::Page.stub(:new, ->(*) { flunk "summary paginated" }) do
       get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transaction_search_summary" }

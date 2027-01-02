@@ -11,6 +11,7 @@ export default class extends Controller {
     // A history snapshot can contain the text typed just before navigation.
     const applied = this.applied
     for (const name of filterNames) this.fields[name].value = applied[name] || ""
+    this.pending = null
     this.restoreChoices(applied)
     this.loaded()
   }
@@ -29,6 +30,30 @@ export default class extends Controller {
 
   get groups() {
     return this.inputTarget.form.querySelectorAll("[data-filter-name]")
+  }
+
+  // Share one compact list across the three account fields. A cached page
+  // may already contain the boxes, including unfinished choices.
+  prepareChoices() {
+    const panel = this.inputTarget.form.querySelector(".filter-choices")
+    if (!panel.dataset.accounts) return
+
+    const accounts = JSON.parse(panel.dataset.accounts)
+    for (const group of this.groups) {
+      if (group.dataset.filterName === "category_ids") continue
+      const list = group.querySelector("div")
+      for (const [id, name] of accounts) {
+        const label = document.createElement("label")
+        const box = document.createElement("input")
+        box.type = "checkbox"
+        box.name = group.dataset.filterName + "[]"
+        box.value = id
+        label.append(box, name)
+        list.append(label)
+      }
+    }
+    delete panel.dataset.accounts
+    this.restoreChoices(this.pending || this.applied)
   }
 
   restoreChoices(values) {
@@ -67,7 +92,9 @@ export default class extends Controller {
     }
     this.inputTarget.value = ""
     this.inputTarget.focus()
+    this.clearingAll = true
     this.inputTarget.form.requestSubmit(this.applyTarget)
+    this.clearingAll = false
   }
 
   focus(event) {
@@ -115,6 +142,18 @@ export default class extends Controller {
     if (this.submitter && this.submitter !== this.applyTarget) this.filtersTarget.focus()
   }
 
+  started({ detail }) {
+    this.submission = detail.formSubmission
+  }
+
+  finished({ detail }) {
+    // A superseded request also fires submit-end when Turbo cancels it.
+    if (detail.formSubmission === this.submission && !detail.success) {
+      this.pending = null
+      this.restoreChoices(this.applied)
+    }
+  }
+
   replaceChoices(data, values) {
     for (const group of this.groups) {
       const name = group.dataset.filterName
@@ -143,24 +182,32 @@ export default class extends Controller {
       return
     }
 
-    const values = { ...this.applied }
-    if (event.target === this.inputTarget.form) {
+    // Only a subsequent search should build on an in-flight submission.
+    // Edits and saved searches still use the rows currently on screen.
+    const searching = event.target === this.inputTarget.form
+    const values = searching && this.pending ? { ...this.pending } : this.applied
+    if (searching) {
       values.q = this.inputTarget.value.trim()
       if (this.submitter === this.applyTarget) {
         for (const name of dateNames) values[name] = data.get(name)
         for (const group of this.groups) {
           const name = group.dataset.filterName
-          values[name] = data.getAll(name + "[]")
+          // Missing IDs have a chip but no checkbox. Only explicit removal
+          // or Clear all should discard them when another field changes.
+          const available = new Set(Array.from(group.querySelectorAll("[type=checkbox]"), box => box.value))
+          const missing = (values[name] || []).filter(id => !available.has(id))
+          values[name] = this.clearingAll ? [] : data.getAll(name + "[]").concat(missing)
         }
       } else if (this.submitter?.dataset.filter) {
         const { filter, id } = this.submitter.dataset
-        values[filter] = values[filter].filter(value => value !== id)
+        values[filter] = (values[filter] || []).filter(value => value !== id)
         for (const box of this.inputTarget.form.querySelectorAll(`[name="${filter}[]"]`)) {
           if (box.value === id) box.checked = false
         }
       } else if (this.submitter?.hasAttribute("data-clear-dates")) {
         for (const name of dateNames) delete values[name]
       }
+      this.pending = values
     }
     this.replaceChoices(data, values)
     for (const name of filterNames) {
@@ -194,6 +241,10 @@ export default class extends Controller {
   loaded() {
     const url = new URL(this.toggleTarget.href)
     const applied = this.applied
+    if (this.pending) {
+      const names = [...filterNames, ...Array.from(this.groups, group => group.dataset.filterName)]
+      if (names.every(name => String(this.pending[name] || "") === String(applied[name] || ""))) this.pending = null
+    }
     this.activeTarget.replaceChildren(this.conditionsTarget.content.cloneNode(true))
     for (const name of filterNames) {
       if (applied[name]) url.searchParams.set(name, applied[name])
