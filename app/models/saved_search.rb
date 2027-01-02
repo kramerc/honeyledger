@@ -25,7 +25,9 @@ class SavedSearch < ApplicationRecord
   # Criteria from a request hold the account ID as text.
   def self.repoint_accounts(user, from:, to:)
     source_ids = from.map(&:to_s)
-    user.saved_searches.find_each do |search|
+    # Account::Merge holds these locks through commit. Concurrent merges must
+    # read the latest criteria before replacing the entire JSON value.
+    user.saved_searches.lock.find_each do |search|
       criteria = search.criteria
       criteria["account_id"] = to.to_s if source_ids.include?(criteria["account_id"].to_s)
       Transaction::ReferenceFilter::ACCOUNT_KEYS.each do |key|

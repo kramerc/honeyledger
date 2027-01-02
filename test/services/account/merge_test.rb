@@ -150,7 +150,9 @@ class Account::MergeTest < ActiveSupport::TestCase
 
     service = Account::Merge.new(target: @target, sources: [ @source ], user: @user)
 
-    assert service.call, service.errors.inspect
+    assert_queries_match(/SELECT .* FROM "saved_searches".* FOR UPDATE/) do
+      assert service.call, service.errors.inspect
+    end
     assert_equal({ "q" => "Order", "account_id" => @target.id.to_s, "show_excluded" => "1" }, search.reload.criteria)
     assert_not search.stale?
     assert_equal({ "account_ids" => [ @target.id.to_s ], "from_account_ids" => [ @target.id.to_s ],
