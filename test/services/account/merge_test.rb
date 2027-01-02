@@ -140,6 +140,20 @@ class Account::MergeTest < ActiveSupport::TestCase
     assert_equal @target, csv_import.reload.account
   end
 
+  test "repoints searches saved on the sources onto the target" do
+    search = @user.saved_searches.create!(name: "Orders", criteria: { q: "Order", account_id: @source.id.to_s, show_excluded: "1" })
+    kept = @user.saved_searches.create!(name: "Bank", criteria: { account_id: @bank.id.to_s })
+    everywhere = @user.saved_searches.create!(name: "Everywhere", criteria: { q: @source.id.to_s })
+
+    service = Account::Merge.new(target: @target, sources: [ @source ], user: @user)
+
+    assert service.call, service.errors.inspect
+    assert_equal({ "q" => "Order", "account_id" => @target.id.to_s, "show_excluded" => "1" }, search.reload.criteria)
+    assert_not search.stale?
+    assert_equal({ "account_id" => @bank.id.to_s }, kept.reload.criteria)
+    assert_equal({ "q" => @source.id.to_s }, everywhere.reload.criteria)
+  end
+
   test "does not create new import rules" do
     assert_no_difference -> { ImportRule.count } do
       Account::Merge.new(target: @target, sources: [ @source ], user: @user).call

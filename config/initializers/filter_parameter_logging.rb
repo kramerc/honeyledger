@@ -13,5 +13,6 @@ Rails.application.config.filter_parameters += [
 # logging and #inspect (only blockchain_connections has such a column).
 Rails.application.config.filter_parameters += [ /\Aidentifier\z/ ]
 
-# A transaction search can contain private ledger text.
-Rails.application.config.filter_parameters += [ /\Aq\z/, /\Acriteria\z/ ]
+# A transaction search can contain private ledger text, and so can the name it
+# is saved under.
+Rails.application.config.filter_parameters += [ /\Aq\z/, /\Acriteria\z/, "saved_search.name" ]

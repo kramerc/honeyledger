@@ -4,5 +4,4 @@
 <% if @saved_search.errors.any? %>
   <div class="error-panel"><%= @saved_search.errors.full_messages.to_sentence %></div>
 <% end %>
-<%= render "form", search: @saved_search %>
-<%= link_to "Cancel", saved_searches_path %>
+<%= render "form", search: @saved_search, cancel_path: saved_searches_path %>

@@ -47,6 +47,6 @@ class SavedSearchesController < ApplicationController
     end
 
     def name_params
-      params.require(:saved_search).permit(:name)
+      params.expect(saved_search: [ :name ])
     end
 end

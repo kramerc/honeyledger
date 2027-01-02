@@ -30,6 +30,20 @@ class SavedSearchesTest < ApplicationSystemTestCase
     assert_text "No saved searches yet"
   end
 
+  test "correcting a rejected name keeps the search and its account" do
+    account = accounts(:asset_account)
+    visit account_transactions_path(account, q: "Payment", show_excluded: 1)
+    find("summary", text: "Saved searches").click
+    fill_in "Search name", with: "  "
+    click_button "Save search"
+    assert_text "Name can't be blank"
+    assert_link "Cancel", class: "button"
+    fill_in "Search name", with: "Payments"
+    click_button "Save search"
+    click_link "Payments"
+    assert_current_path account_transactions_path(account, q: "Payment", show_excluded: 1)
+  end
+
   test "phone saves the cleared query and warns if the account disappears" do
     resize_viewport(390, 700)
     account = users(:one).accounts.create!(name: "Temporary", kind: :asset, currency: currencies(:usd))

@@ -48,6 +48,21 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "a request without the expected fields is rejected" do
+    assert_no_difference "SavedSearch.count" do
+      post saved_searches_path, params: { saved_search: "Payments", q: "Payment" }
+      assert_response :bad_request
+    end
+    patch saved_search_path(@search), params: { saved_search: "Payments" }
+    assert_response :bad_request
+  end
+
+  test "null bytes are dropped from the name and criteria" do
+    post saved_searches_path, params: { saved_search: { name: "Nu\0ll" }, q: "Pay\0ment" }
+    assert_redirected_to saved_searches_path
+    assert_equal({ "q" => "Payment" }, @user.saved_searches.find_by!(name: "Null").criteria)
+  end
+
   test "a deleted account redirects to the saved list with a warning" do
     account = @user.accounts.create!(name: "Temporary", kind: :asset, currency: currencies(:usd))
     search = @user.saved_searches.create!(name: "Temporary", criteria: { account_id: account.id })

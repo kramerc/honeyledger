@@ -44,8 +44,19 @@ export default class extends Controller {
 
   // Use the applied query, not a pending keystroke, for the composer,
   // inline edits, bulk forms and saved searches. Clear stale hidden values.
+  // The saved search form lists every criterion it stores, not just the query.
   applyQuery(event) {
     const data = event.formData
+    const criteria = event.target.dataset.searchCriteria
+    if (criteria) {
+      const applied = new URLSearchParams(location.search)
+      for (const name of criteria.split(" ")) {
+        if (applied.get(name)) data.set(name, applied.get(name))
+        else data.delete(name)
+      }
+      return
+    }
+
     const query = event.target === this.inputTarget.form ? this.inputTarget.value.trim() : this.query
     if (query) data.set("q", query)
     else data.delete("q")

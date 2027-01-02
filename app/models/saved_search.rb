@@ -2,14 +2,28 @@ class SavedSearch < ApplicationRecord
   belongs_to :user
 
   # Only durable search inputs belong here. Pagination and selection are transient.
+  # A new transaction filter must add its parameter, or saving drops that filter.
   CRITERIA = %w[q account_id show_excluded].freeze
 
-  normalizes :name, with: ->(name) { name.strip }
+  # The criteria carried in the transactions URL's query string. An account page
+  # has its account in the path.
+  QUERY_CRITERIA = (CRITERIA - %w[account_id]).freeze
+
+  # PostgreSQL can't store a null byte in text or jsonb.
+  normalizes :name, with: ->(name) { name.delete("\0").strip }
   validates :name, presence: true, length: { maximum: 100 }
   validate :account_available, on: :create
 
   def self.criteria_from(params)
-    params.slice(*CRITERIA).permit(*CRITERIA).to_h.compact_blank
+    params.slice(*CRITERIA).permit(*CRITERIA).to_h
+      .transform_values { |value| value.is_a?(String) ? value.delete("\0") : value }
+      .compact_blank
+  end
+
+  # Criteria from a request hold the account ID as text.
+  def self.repoint_accounts(user, from:, to:)
+    user.saved_searches.where("criteria->>'account_id' IN (?)", from.map(&:to_s))
+      .update_all([ "criteria = jsonb_set(criteria, '{account_id}', to_jsonb(?::text))", to.to_s ])
   end
 
   # Keep the original ID after deletion so a missing account never turns
@@ -22,7 +36,7 @@ class SavedSearch < ApplicationRecord
   end
 
   def search_params
-    criteria.slice(*CRITERIA).except("account_id")
+    criteria.slice(*QUERY_CRITERIA)
   end
 
   private
