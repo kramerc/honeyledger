@@ -65,12 +65,18 @@
   font-weight: 600;
 }
 
+#transaction-filter-panel input[type="date"],
 #transaction-filter-panel .table-select {
+  height: calc(1.5em + 14px);
+  min-height: 0;
   padding: 6px 8px;
   font-size: 0.875rem;
 }
 
-#transaction-filter-panel input {
+#transaction-filter-panel input[type="date"] {
+  min-width: 9.5em;
+  appearance: none;
+  line-height: normal;
   font-weight: 400;
 }
 
@@ -88,6 +94,7 @@
     flex: 1 1 100%;
   }
 
+  #transaction-filter-panel input[type="date"],
   #transaction-filter-panel .table-select {
     font-size: 1rem;
   }
