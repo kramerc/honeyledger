@@ -1,11 +1,15 @@
 import { Controller } from "@hotwired/stimulus"
 
+const dateNames = ["period", "from_date", "to_date"]
+const filterNames = ["q", ...dateNames]
+
 export default class extends Controller {
-  static targets = ["input", "toggle"]
+  static targets = ["input", "filters", "apply", "toggle", "conditions", "active"]
 
   connect() {
     // A history snapshot can contain the text typed just before navigation.
-    this.inputTarget.value = this.query
+    const applied = this.applied
+    for (const name of filterNames) this.fields[name].value = applied[name] || ""
     this.loaded()
   }
 
@@ -13,8 +17,38 @@ export default class extends Controller {
     this.stop()
   }
 
-  get query() {
-    return new URLSearchParams(location.search).get("q") || ""
+  get fields() {
+    return this.inputTarget.form.elements
+  }
+
+  get applied() {
+    return JSON.parse(this.conditionsTarget.dataset.params)
+  }
+
+  choosePeriod() {
+    this.fields.from_date.value = ""
+    this.fields.to_date.value = ""
+  }
+
+  customDates() {
+    this.fields.period.value = ""
+  }
+
+  clearDates() {
+    this.choosePeriod()
+    this.customDates()
+    // The button just pressed goes away with the filter it removes.
+    this.filtersTarget.focus()
+    this.inputTarget.form.requestSubmit(this.applyTarget)
+  }
+
+  clearAll(event) {
+    event.preventDefault()
+    this.choosePeriod()
+    this.customDates()
+    this.inputTarget.value = ""
+    this.inputTarget.focus()
+    this.inputTarget.form.requestSubmit(this.applyTarget)
   }
 
   focus(event) {
@@ -42,6 +76,23 @@ export default class extends Controller {
     this.inputTarget.form.requestSubmit()
   }
 
+  // Enter would otherwise press Apply filters, the form's default button.
+  search(event) {
+    if (event.isComposing) return
+
+    event.preventDefault()
+    this.inputTarget.form.requestSubmit()
+  }
+
+  // Only Apply filters sends the date fields. The form skips the browser's own
+  // validation, so a half-typed date can't block a text search, and checks the
+  // fields here instead.
+  submit(event) {
+    this.stop()
+    this.applyingDates = event.submitter === this.applyTarget
+    if (this.applyingDates && !this.inputTarget.form.reportValidity()) event.preventDefault()
+  }
+
   // Use the applied query, not a pending keystroke, for the composer,
   // inline edits, bulk forms and saved searches. Clear stale hidden values.
   // The saved search form lists every criterion it stores, not just the query.
@@ -57,29 +108,47 @@ export default class extends Controller {
       return
     }
 
-    const query = event.target === this.inputTarget.form ? this.inputTarget.value.trim() : this.query
-    if (query) data.set("q", query)
-    else data.delete("q")
+    const values = { ...this.applied }
+    if (event.target === this.inputTarget.form) {
+      values.q = this.inputTarget.value.trim()
+      if (this.applyingDates) for (const name of dateNames) values[name] = data.get(name)
+    }
+    for (const name of filterNames) {
+      if (values[name]) data.set(name, values[name])
+      else data.delete(name)
+    }
   }
 
   // Different searches share row IDs and the end marker. Turbo waits for
-  // a repaint after this event, so check the URL when the action actually
+  // a repaint after this event, so check the applied filters when the action actually
   // runs. The composer and unrelated streams still render normally.
   guardRow(event) {
     const { newStream, render } = event.detail
-    const query = newStream.dataset.transactionQuery ??
-      newStream.querySelector("template")?.content.querySelector("[data-transaction-query]")?.dataset.transactionQuery
-    if (query === undefined) return
+    const source = "transactionQuery" in newStream.dataset ? newStream :
+      newStream.querySelector("template")?.content.querySelector("[data-transaction-query]")
+    if (!source) return
 
+    const { transactionQuery: query, transactionDates: dates } = source.dataset
     event.detail.render = stream => {
-      if (query === this.query) return render(stream)
+      const applied = this.conditionsTarget.dataset
+      if (query !== applied.params) return
+      // A preset keeps its parameters when it rolls over to later dates. A row
+      // joining the list must match those dates. A removal only must not predate
+      // them, so a list left open past month end still applies its own edits.
+      if (newStream.action === "before" && dates !== applied.dates) return
+      if (newStream.action === "remove" && dates < applied.dates) return
+      return render(stream)
     }
   }
 
   loaded() {
     const url = new URL(this.toggleTarget.href)
-    if (this.query) url.searchParams.set("q", this.query)
-    else url.searchParams.delete("q")
+    const applied = this.applied
+    this.activeTarget.replaceChildren(this.conditionsTarget.content.cloneNode(true))
+    for (const name of filterNames) {
+      if (applied[name]) url.searchParams.set(name, applied[name])
+      else url.searchParams.delete(name)
+    }
     this.toggleTarget.href = url
   }
 }

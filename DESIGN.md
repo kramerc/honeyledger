@@ -164,10 +164,11 @@ From and To in the transaction form are text fields that filter a grouped list (
 ### Transaction search
 
 - Use the shared `.list-filter` search field above both transaction lists. It fills the line on phones. Keep the excluded-transactions link alongside it on wider screens.
+- Filters opens a wrapping panel of labelled fields and an Apply filters button. Choosing a preset clears custom dates and entering either date clears the preset. Date changes take effect only on Apply filters: a text search or removing another condition keeps the applied dates and leaves unfinished ones in the panel. Keep removable conditions and Clear all visible below the search field when the panel is closed. Show invalid dates inline.
 - Search the full ledger within the current account and visibility settings. Match a literal phrase in the description, either account name or category, ignoring case. Also match the imported wording of the row's sources, including those of merged originals: descriptions, merchant names and wallet counterparty addresses, never raw payloads. Such a row keeps its own description, so the matching text may not be on screen.
-- Above the matching rows, show the full match count and gross ledger amounts by currency, including unloaded pages. Keep the amounts neutral and let currency groups wrap on phones.
+- Above the rows of a filtered list, show the full match count and gross ledger amounts by currency, including unloaded pages. Keep the amounts neutral and let currency groups wrap on phones.
 - Typing pauses for 300 ms before submitting. Enter submits immediately, / focuses the field outside editors, and Escape clears it. Refreshing results clears bulk selection and keeps the new-transaction draft in place.
-- Below the search field, expand Saved searches to name the applied search or view the saved list. Opening a saved search starts at the newest matching transactions. If its account is gone, stay on the saved list and explain why.
+- Below the search field, expand Saved searches to name the applied search or view the saved list. A saved date preset stays relative and custom dates stay exact. Opening a saved search starts at the newest matching transactions. If its account is gone, stay on the saved list and explain why.
 
 ### Accounts list: filter and combine
 

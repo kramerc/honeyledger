@@ -21,6 +21,20 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to account_transactions_path(account, q: "Payment", show_excluded: 1)
   end
 
+  test "a preset is saved by name and custom dates exactly, including either open end" do
+    account = accounts(:asset_account)
+    [ { period: "last_month" }, { from_date: "2025-01-31", to_date: "2025-02-01" }, { from_date: "2025-01-31" },
+      { to_date: "2025-02-01" } ].each_with_index do |dates, index|
+      criteria = dates.merge(q: "Payment", show_excluded: "1")
+      post saved_searches_path, params: criteria.merge(account_id: account.id, saved_search: { search_name: "Dates #{index}" })
+      assert_redirected_to saved_searches_path
+      search = @user.saved_searches.find_by!(search_name: "Dates #{index}")
+      assert_equal criteria.merge(account_id: account.id.to_s).stringify_keys, search.criteria
+      get saved_search_path(search)
+      assert_redirected_to account_transactions_path(account, criteria)
+    end
+  end
+
   test "rename changes only the name and deletion removes the search" do
     get saved_searches_path
     assert_response :success

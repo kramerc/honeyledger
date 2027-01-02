@@ -19,8 +19,10 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "browsing and lazy pages skip search aggregation" do
+  test "browsing, invalid dates and lazy pages skip search aggregation" do
     Transaction::SearchSummary.stub(:call, ->(*) { flunk "unexpected summary" }) do
+      get transactions_url(from_date: "2025-02-30")
+      assert_response :success
       get account_transactions_url(accounts(:asset_account), q: " ")
       assert_response :success
       get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transactions_page_next" }
@@ -32,6 +34,14 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transactions" }
     assert_response :success
     get transactions_url(q: [ "Grocery" ])
+    assert_response :success
+  end
+
+  test "date ranges respond to frame requests on both lists, including invalid ranges" do
+    headers = { "Turbo-Frame" => "transactions" }
+    get transactions_url(period: "last_month"), headers: headers
+    assert_response :success
+    get account_transactions_url(accounts(:asset_account), q: "Grocery", from_date: "2025-02-30"), headers: headers
     assert_response :success
   end
 
@@ -134,6 +144,67 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_operator response.parsed_body.size, :>, 1
+  end
+
+  test "index.json filters by date and rejects invalid dates instead of answering with an empty list" do
+    @transaction.update_column(:transacted_at, Time.zone.local(2025, 1, 31, 23, 59))
+    transactions(:two).update_column(:transacted_at, Time.zone.local(2025, 2, 1))
+
+    get transactions_url(format: :json, from_date: "2025-01-31", to_date: "2025-01-31")
+    assert_response :success
+    assert_equal [ @transaction.id ], response.parsed_body.pluck("id")
+
+    get transactions_url(format: :json, from_date: "2025-02-30")
+    assert_response :unprocessable_entity
+    assert_equal({ "dates" => [ "Enter valid dates in YYYY-MM-DD format." ] }, response.parsed_body)
+  end
+
+  test "create on a date-filtered index only inserts a row inside the range" do
+    @transaction.update_column(:transacted_at, Time.zone.local(2025, 1, 10))
+    attributes = { src_account_id: accounts(:asset_account).id, dest_account_id: accounts(:expense_account).id, amount: "5.00" }
+
+    post transactions_url, params: { from_date: "2025-01-01", to_date: "2025-01-31",
+      transaction: attributes.merge(description: "Inside range", transacted_at: "2025-01-31T23:59") }, as: :turbo_stream
+    assert_response :success
+    assert_includes response.body, %(action="before" target="#{ActionView::RecordIdentifier.dom_id(@transaction)}")
+
+    post transactions_url, params: { from_date: "2025-01-01", to_date: "2025-01-31",
+      transaction: attributes.merge(description: "Outside range", transacted_at: "2025-02-01T00:00") }, as: :turbo_stream
+    assert_response :success
+    assert_equal "Outside range", @user.transactions.order(:id).last.description
+    assert_not_includes response.body, %(action="before")
+  end
+
+  test "a date update within a date-filtered index anchors to a row inside the range" do
+    @transaction.update_column(:transacted_at, Time.zone.local(2025, 1, 20))
+    transactions(:two).update_column(:transacted_at, Time.zone.local(2024, 12, 31, 23, 59))
+
+    patch transaction_url(@transaction), params: { from_date: "2025-01-01", to_date: "2025-01-31",
+      transaction: { transacted_at: "2025-01-05T12:00" } }, as: :turbo_stream
+
+    assert_response :success
+    assert_includes response.body, %(action="remove" target="#{ActionView::RecordIdentifier.dom_id(@transaction)}")
+    # The nearest older row is outside the range, so it isn't on the page.
+    assert_includes response.body, %(action="before" target="transactions_end")
+  end
+
+  test "merge and unmerge on a date-filtered index only insert rows inside the range" do
+    withdrawal = Transaction.create!(user: @user, src_account: accounts(:asset_account),
+      dest_account: accounts(:expense_account), amount_minor: 1000, currency: currencies(:usd),
+      description: "January leg", transacted_at: Time.zone.local(2025, 1, 31, 12))
+    deposit = Transaction.create!(user: @user, src_account: accounts(:revenue_account),
+      dest_account: accounts(:linked_asset), amount_minor: 1000, currency: currencies(:usd),
+      description: "February leg", transacted_at: Time.zone.local(2025, 2, 1, 12))
+
+    post merge_transactions_url, params: { to_date: "2025-01-31", transaction_ids: [ withdrawal.id, deposit.id ],
+      description: "February transfer", transacted_at: "2025-02-01T12:00" }, as: :turbo_stream
+    assert_response :success
+    assert_includes response.body, %(action="remove" target="transaction_#{withdrawal.id}")
+    assert_not_includes response.body, %(action="before")
+
+    post unmerge_transaction_url(withdrawal.reload.merged_into, to_date: "2025-01-31"), as: :turbo_stream
+    assert_response :success
+    assert_equal 1, response.body.scan(%(action="before")).size
   end
 
   test "an update on the index that moves the row re-inserts it at its new position" do

@@ -2,7 +2,10 @@
     the next page when it scrolls into view, or the end-of-list marker.
     frame_id is set when this renders as the response to that lazy frame.
     Each frame id is random: one derived from a row could repeat an enclosing
-    frame's id once that row has moved. %>
+    frame's id once that row has moved.
+    Known gap, accepted: a date preset is resolved again for each page, so a
+    list left open while its month or year ends stops at the rows already
+    loaded until a reload. Reloading it by itself would lose the reader's place. %>
 <% rows = capture do %>
   <%= render transactions %>
   <% if next_cursor %>

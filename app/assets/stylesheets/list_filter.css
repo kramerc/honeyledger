@@ -35,6 +35,64 @@
   }
 }
 
+#transaction-filter-panel,
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.transaction-filters:not(.filters-open) #transaction-filter-panel,
+.active-filters:empty {
+  display: none;
+}
+
+#transaction-filter-panel {
+  align-items: end;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--honey-pale);
+}
+
+#transaction-filter-panel label {
+  display: grid;
+  gap: 4px;
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+#transaction-filter-panel .table-select {
+  padding: 6px 8px;
+  font-size: 0.875rem;
+}
+
+#transaction-filter-panel input {
+  font-weight: 400;
+}
+
+.active-filters .button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.active-filters svg {
+  vertical-align: middle;
+}
+
+@media (max-width: 767px) {
+  #transaction-filter-panel label {
+    flex: 1 1 100%;
+  }
+
+  #transaction-filter-panel .table-select {
+    font-size: 1rem;
+  }
+}
+
 .saved-searches {
   margin-bottom: 16px;
 }

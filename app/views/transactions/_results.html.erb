@@ -1,12 +1,30 @@
 <%= turbo_frame_tag :transactions,
       data: { action: "turbo:frame-load->transactions--search#loaded:self turbo:before-frame-render->transactions--selection#cancel:self" } do %>
+  <%# Refresh the applied conditions alongside the rows without replacing the focused search field. %>
+  <template data-transactions--search-target="conditions" data-params="<%= @search_params.to_json %>"
+            data-dates="<%= @date_filter.resolved_dates %>">
+    <% if @search_params[:q] %>
+      <button type="button" class="button button--small" data-action="transactions--search#clear"
+              aria-label="Remove text filter <%= @search_params[:q] %>"><%= @search_params[:q] %> <%= lucide_icon "x", size: 16 %></button>
+    <% end %>
+    <% if @date_filter.label %>
+      <button type="button" class="button button--small" data-action="transactions--search#clearDates"
+              aria-label="Remove date filter <%= @date_filter.label %>"><%= @date_filter.label %> <%= lucide_icon "x", size: 16 %></button>
+    <% end %>
+    <% if @search_params.any? %>
+      <button type="button" class="button button--text" data-action="transactions--search#clearAll">Clear all</button>
+    <% end %>
+    <% if @date_filter.error %>
+      <span class="text-error" role="alert"><%= @date_filter.error %></span>
+    <% end %>
+  </template>
   <%= render "search_summary" if @summary %>
   <%= render "page", transactions: @transactions, next_cursor: @next_cursor %>
-  <% if @query %>
+  <% if @search_params.any? && !@date_filter.error %>
     <div class="empty-state transaction-search-empty" role="status">
       No matching transactions.
       <%= link_to "Clear search", transactions_page_path(account: @account, show_excluded: @show_excluded, search: nil),
-            data: { action: "transactions--search#clear" } %>
+            data: { action: "transactions--search#clearAll" } %>
     </div>
   <% end %>
 <% end %>

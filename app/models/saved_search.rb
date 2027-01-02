@@ -3,7 +3,7 @@ class SavedSearch < ApplicationRecord
 
   # Only durable search inputs belong here. Pagination and selection are transient.
   # A new transaction filter must add its parameter, or saving drops that filter.
-  CRITERIA = %w[q account_id show_excluded].freeze
+  CRITERIA = %w[q period from_date to_date account_id show_excluded].freeze
 
   # The criteria carried in the transactions URL's query string. An account page
   # has its account in the path.
