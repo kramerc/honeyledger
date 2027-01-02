@@ -7,6 +7,23 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
     transactions(:two).update_column(:transacted_at, Time.zone.local(2025, 2, 1))
   end
 
+  test "tablet date fields align with the other controls and stay inside the date column" do
+    resize_viewport(1180, 820)
+    visit transactions_path
+    click_button "Filters"
+    fill_in "Start date", with: Date.new(2025, 1, 31)
+
+    preset_height = find_field("Date preset").rect.height
+    assert_equal preset_height, find_field("Start date").rect.height
+    assert_equal preset_height, find_field("End date").rect.height
+
+    within("#new_transaction") do
+      date = find_field("transaction[transacted_at]").rect
+      assert_equal find_field("transaction[amount]").rect.height, date.height
+      assert_operator date.x + date.width, :<=, find(".field-type").rect.x
+    end
+  end
+
   test "custom dates replace a preset, show range errors and survive browser navigation" do
     visit transactions_path
     click_button "Filters"
