@@ -75,6 +75,24 @@ class TransactionSearchTest < ApplicationSystemTestCase
     assert_selector "#transaction_search_summary", normalize_ws: true, text: "2 matches Gross ledger amounts $150.00 USD"
   end
 
+  test "searching imported wording shows the renamed ledger row and respects exclusions" do
+    purchase = transactions(:one)
+    purchase.transaction_sources.create!(sourceable: simplefin_transactions(:transaction_one))
+    purchase.update!(description: "Renamed payment")
+    transactions(:two).transaction_sources.create!(sourceable: simplefin_transactions(:transaction_two))
+    transactions(:two).update_columns(excluded_at: Time.current)
+
+    visit transactions_path(q: "unmatched")
+    assert_text "No matching transactions"
+    fill_in "Search transactions", with: "Test Transaction"
+    assert_current_path transactions_path(q: "Test Transaction")
+    assert_no_text "Salary Deposit"
+    assert_equal [ "Renamed payment" ], all("#transactions .description-cell", count: 1).map(&:text)
+    assert_selector "#transaction_search_summary", normalize_ws: true, text: "1 match Gross ledger amounts $50.00 USD"
+    click_link "Show excluded transactions"
+    assert_text "Salary Deposit"
+  end
+
   test "typing filters the full list, resets selection and preserves a draft" do
     visit transactions_path
     fill_in "transaction[description]", with: "Draft / payment"
