@@ -1,9 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 
-const filterNames = ["q", "period", "from_date", "to_date"]
+const dateNames = ["period", "from_date", "to_date"]
+const filterNames = ["q", ...dateNames]
 
 export default class extends Controller {
-  static targets = ["input", "toggle", "conditions", "active"]
+  static targets = ["input", "filters", "apply", "toggle", "conditions", "active"]
 
   connect() {
     // A history snapshot can contain the text typed just before navigation.
@@ -36,13 +37,18 @@ export default class extends Controller {
   clearDates() {
     this.choosePeriod()
     this.customDates()
-    this.inputTarget.form.requestSubmit()
+    // The button just pressed goes away with the filter it removes.
+    this.filtersTarget.focus()
+    this.inputTarget.form.requestSubmit(this.applyTarget)
   }
 
   clearAll(event) {
+    event.preventDefault()
     this.choosePeriod()
     this.customDates()
-    this.clear(event)
+    this.inputTarget.value = ""
+    this.inputTarget.focus()
+    this.inputTarget.form.requestSubmit(this.applyTarget)
   }
 
   focus(event) {
@@ -70,6 +76,23 @@ export default class extends Controller {
     this.inputTarget.form.requestSubmit()
   }
 
+  // Enter would otherwise press Apply filters, the form's default button.
+  search(event) {
+    if (event.isComposing) return
+
+    event.preventDefault()
+    this.inputTarget.form.requestSubmit()
+  }
+
+  // Only Apply filters sends the date fields. The form skips the browser's own
+  // validation, so a half-typed date can't block a text search, and checks the
+  // fields here instead.
+  submit(event) {
+    this.stop()
+    this.applyingDates = event.submitter === this.applyTarget
+    if (this.applyingDates && !this.inputTarget.form.reportValidity()) event.preventDefault()
+  }
+
   // Use the applied query, not a pending keystroke, for the composer,
   // inline edits and bulk forms that Turbo submits from this list.
   applyQuery(event) {
@@ -77,6 +100,9 @@ export default class extends Controller {
     if (event.target === this.inputTarget.form) {
       const query = this.inputTarget.value.trim()
       data.set("q", query)
+      if (!this.applyingDates) {
+        for (const name of dateNames) data.set(name, this.applied[name] || "")
+      }
       for (const name of filterNames) {
         if (!data.get(name)) data.delete(name)
       }

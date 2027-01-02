@@ -164,7 +164,7 @@ From and To in the transaction form are text fields that filter a grouped list (
 ### Transaction search
 
 - Use the shared `.list-filter` search field above both transaction lists. It fills the line on phones. Keep the excluded-transactions link alongside it on wider screens.
-- Filters opens a wrapping panel of labelled fields and an Apply filters button. Choosing a period clears custom dates and entering either date clears the period. Keep removable conditions and Clear all visible below the search field when the panel is closed. Show invalid dates inline.
+- Filters opens a wrapping panel of labelled fields and an Apply filters button. Choosing a preset clears custom dates and entering either date clears the preset. Date changes take effect only on Apply filters: a text search or removing another condition keeps the applied dates and leaves unfinished ones in the panel. Keep removable conditions and Clear all visible below the search field when the panel is closed. Show invalid dates inline.
 - Search the full ledger within the current account and visibility settings. Match a literal phrase in the description, either account name or category, ignoring case.
 - Typing pauses for 300 ms before submitting. Enter submits immediately, / focuses the field outside editors, and Escape clears it. Refreshing results clears bulk selection and keeps the new-transaction draft in place.
 

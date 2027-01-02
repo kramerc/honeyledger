@@ -78,4 +78,105 @@ class TransactionDateFiltersTest < ApplicationSystemTestCase
       assert_text "From 2025-01-01"
     end
   end
+
+  test "an unfinished date never blocks a text search and is checked on Apply" do
+    visit transactions_path
+    click_button "Filters"
+    find_field("Start date").send_keys("01")
+    click_button "Apply filters"
+    assert_selector "input[name=from_date]:focus"
+    assert_current_path transactions_path
+
+    # The panel is open: typing keeps the focus and the unfinished date.
+    fill_in "Search transactions", with: "Salary"
+    assert_current_path transactions_path(q: "Salary")
+    assert_no_text "Grocery Store"
+    assert_selector "input[name=q]:focus"
+    assert page.evaluate_script("document.querySelector('[name=from_date]').validity.badInput")
+
+    # Closed, the browser could not even point at the field it rejected.
+    click_button "Filters"
+    fill_in "Search transactions", with: "Grocery"
+    find_field("Search transactions").send_keys(:enter)
+    assert_current_path transactions_path(q: "Grocery")
+    assert_text "Grocery Store"
+    find_field("Search transactions").send_keys(:escape)
+    assert_current_path transactions_path
+    assert_text "Salary Deposit"
+  end
+
+  test "date changes wait for Apply filters while other conditions change" do
+    visit transactions_path(q: "Salary", to_date: "2025-03-01")
+    click_button "Filters"
+    select "This month", from: "Date preset"
+    click_button "Remove text filter Salary", enable_aria_label: true
+    assert_current_path transactions_path(to_date: "2025-03-01")
+    assert_text "Grocery Store"
+    assert_select "Date preset", selected: "This month"
+
+    find_field("Search transactions").send_keys("Grocery", :enter)
+    assert_filters q: "Grocery", to_date: "2025-03-01"
+    assert_no_text "Salary Deposit"
+    click_button "Apply filters"
+    assert_filters q: "Grocery", period: "this_month"
+    assert_text "No matching transactions"
+  end
+
+  test "searching from an invalid bookmark keeps the error, and removing the dates keeps focus" do
+    visit transactions_path(from_date: "2025-02-30", to_date: "2025-03-31")
+    assert_text "Enter valid dates in YYYY-MM-DD format."
+    fill_in "Search transactions", with: "Salary"
+    assert_filters q: "Salary", from_date: "2025-02-30", to_date: "2025-03-31"
+    assert_text "Enter valid dates in YYYY-MM-DD format."
+    assert_no_selector "#transactions .transaction"
+
+    find_button("Remove date filter Invalid dates", enable_aria_label: true).send_keys(:enter)
+    assert_current_path transactions_path(q: "Salary")
+    assert_text "Salary Deposit"
+    assert_no_selector "[role=alert]"
+    assert_equal "Filters", page.evaluate_script("document.activeElement.textContent.trim()")
+  end
+
+  test "a delayed create cannot insert into a list showing different dates" do
+    visit transactions_path(from_date: "2025-01-01")
+    fill_in "transaction[description]", with: "Delayed payment"
+    pick_account accounts(:asset_account).name, from: "From"
+    pick_account accounts(:expense_account).name, from: "To"
+    fill_in "transaction[amount]", with: "12.34"
+
+    # Hold only the response, after the database write.
+    page.execute_script(<<~JS)
+      const originalFetch = window.fetch
+      window.fetch = async (...args) => {
+        const response = await originalFetch(...args)
+        if (args[1]?.method?.toUpperCase() === "POST" && new URL(response.url).pathname === "/transactions") {
+          window.fetch = originalFetch
+          await new Promise(resolve => { window.releaseCreate = resolve })
+        }
+        return response
+      }
+    JS
+    click_button "Create"
+    assert_selector("body") { page.evaluate_script("typeof window.releaseCreate === 'function'") }
+    click_button "Filters"
+    fill_in "Start date", with: ""
+    fill_in "End date", with: Date.new(2025, 1, 31)
+    click_button "Apply filters"
+    assert_current_path transactions_path(to_date: "2025-01-31")
+    assert_no_text "Salary Deposit"
+    assert_selector "turbo-frame#transactions[complete]:not([busy])", visible: :all
+    page.execute_script("window.releaseCreate()")
+    assert_field "transaction[description]", with: ""
+    assert_text "Grocery Store"
+    assert_no_text "Delayed payment"
+  end
+
+  private
+
+    # The form and the URL helpers put the parameters in different orders.
+    def assert_filters(expected)
+      assert_current_path(/\A\/transactions\?/) do |url|
+        Rack::Utils.parse_query(url.query) == expected.stringify_keys
+      end
+    end
 end

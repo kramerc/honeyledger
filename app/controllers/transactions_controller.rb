@@ -36,7 +36,14 @@ class TransactionsController < ApplicationController
           set_form_collections
         end
       end
-      format.json { @transactions = scope }
+      format.json do
+        # The page shows this message inline; an empty list would hide it here.
+        if @date_filter.error
+          render json: { dates: [ @date_filter.error ] }, status: :unprocessable_entity
+        else
+          @transactions = scope
+        end
+      end
     end
   end
 
