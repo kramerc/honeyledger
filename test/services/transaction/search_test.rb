@@ -64,21 +64,38 @@ class Transaction::SearchTest < ActiveSupport::TestCase
   end
 
   test "matches only the mapped CSV description" do
-    import = @user.csv_imports.create!(account: accounts(:asset_account),
-      file: { io: StringIO.new("Description\nImported text\n"), filename: "sample.csv" })
-    row = import.transactions.create!(row_index: 1, transacted_at: Time.current,
-      amount_minor: 100, description: "Imported text", raw: { note: "Private column" })
+    row = create_csv_transaction(description: "Imported text", raw: { note: "Private column" })
     @purchase.transaction_sources.create!(sourceable: row)
     assert_equal [ @purchase ], search("imported text")
     assert_empty search("Private column")
   end
 
+  test "matches a wallet counterparty and skips fee rows without one" do
+    sent = blockchain_transactions(:sent)
+    @purchase.transaction_sources.create!(sourceable: sent)
+    @deposit.transaction_sources.create!(sourceable: blockchain_transactions(:sent_fee))
+    assert_equal [ @purchase ], search(sent.counterparty.upcase)
+    assert_empty search(sent.txid)
+  end
+
   test "source matches require ownership of both the source and ledger row" do
     # Even a misplaced attachment must not expose another user's source text.
-    source = simplefin_transactions(:transaction_one)
-    transactions(:opening_balance_revenue).transaction_sources.create!(sourceable: source)
-    assert_empty search(source.description)
-    assert_empty Transaction::Search.call(users(:two), source.description)
+    other_row = transactions(:opening_balance_revenue)
+    {
+      simplefin_transactions(:transaction_one) => :description,
+      lunchflow_transactions(:transaction_one) => :description,
+      lunchflow_transactions(:transaction_two) => :merchant,
+      create_csv_transaction(description: "Imported text") => :description,
+      blockchain_transactions(:sent) => :counterparty
+    }.each do |source, field|
+      text = source.public_send(field)
+      attachment = other_row.transaction_sources.create!(sourceable: source)
+      assert_empty search(text), "#{source.class} #{field} exposed another user's ledger row"
+      assert_empty Transaction::Search.call(users(:two), text), "#{source.class} #{field} exposed another user's source"
+
+      attachment.update!(ledger_transaction: @purchase)
+      assert_equal [ @purchase ], search(text), "#{source.class} #{field} did not match its owner's row"
+    end
   end
 
   test "sources on both merged origins find one transfer on the next page" do
@@ -100,6 +117,13 @@ class Transaction::SearchTest < ActiveSupport::TestCase
   end
 
   private
+    def create_csv_transaction(description:, raw: {})
+      import = @user.csv_imports.create!(account: accounts(:asset_account),
+        file: { io: StringIO.new("Description\n#{description}\n"), filename: "sample.csv" })
+      import.transactions.create!(row_index: 1, transacted_at: Time.current,
+        amount_minor: 100, description: description, raw: raw)
+    end
+
     def search(query)
       Transaction::Search.call(@user, query).order(Transaction::Page::ORDER)
     end
