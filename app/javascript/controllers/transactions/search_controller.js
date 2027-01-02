@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
-const dateNames = ["period", "from_date", "to_date"]
-const filterNames = ["q", ...dateNames]
+const panelNames = ["period", "from_date", "to_date", "exact_amount", "min_amount", "max_amount", "currency"]
+const filterNames = ["q", ...panelNames]
 
 export default class extends Controller {
   static targets = ["input", "filters", "apply", "toggle", "conditions", "active"]
@@ -34,19 +34,18 @@ export default class extends Controller {
     this.fields.period.value = ""
   }
 
-  clearDates() {
-    this.choosePeriod()
-    this.customDates()
-    // The button just pressed goes away with the filter it removes.
-    this.filtersTarget.focus()
-    this.inputTarget.form.requestSubmit(this.applyTarget)
+  exactAmount() {
+    this.fields.min_amount.value = ""
+    this.fields.max_amount.value = ""
+  }
+
+  amountRange() {
+    this.fields.exact_amount.value = ""
   }
 
   clearAll(event) {
     event.preventDefault()
-    this.choosePeriod()
-    this.customDates()
-    this.inputTarget.value = ""
+    for (const name of filterNames) this.fields[name].value = ""
     this.inputTarget.focus()
     this.inputTarget.form.requestSubmit(this.applyTarget)
   }
@@ -84,13 +83,16 @@ export default class extends Controller {
     this.inputTarget.form.requestSubmit()
   }
 
-  // Only Apply filters sends the date fields. The form skips the browser's own
+  // Only Apply filters sends the panel fields. The form skips the browser's own
   // validation, so a half-typed date can't block a text search, and checks the
   // fields here instead.
   submit(event) {
     this.stop()
-    this.applyingDates = event.submitter === this.applyTarget
-    if (this.applyingDates && !this.inputTarget.form.reportValidity()) event.preventDefault()
+    this.removing = event.submitter?.dataset.remove?.split(" ") || []
+    for (const name of this.removing) this.fields[name].value = ""
+    if (this.removing.length) this.filtersTarget.focus()
+    this.applyingFilters = event.submitter === this.applyTarget
+    if (this.applyingFilters && !this.inputTarget.form.reportValidity()) event.preventDefault()
   }
 
   // Use the applied query, not a pending keystroke, for the composer,
@@ -111,7 +113,8 @@ export default class extends Controller {
     const values = { ...this.applied }
     if (event.target === this.inputTarget.form) {
       values.q = this.inputTarget.value.trim()
-      if (this.applyingDates) for (const name of dateNames) values[name] = data.get(name)
+      if (this.applyingFilters) for (const name of panelNames) values[name] = data.get(name)
+      for (const name of this.removing || []) delete values[name]
     }
     for (const name of filterNames) {
       if (values[name]) data.set(name, values[name])

@@ -7,6 +7,17 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     @transaction = transactions(:one)
   end
 
+  test "index.json combines amount and currency with account, text and dates and rejects invalid filters" do
+    get account_transactions_url(accounts(:asset_account), format: :json, q: "Asset", to_date: Date.current,
+      min_amount: "49.999", max_amount: "50", currency: "USD")
+    assert_response :success
+    assert_equal [ @transaction.id ], response.parsed_body.pluck("id")
+
+    get transactions_url(format: :json, exact_amount: "bad", currency: "missing")
+    assert_response :unprocessable_entity
+    assert_equal %w[amount currency], response.parsed_body.keys.sort
+  end
+
   test "should get index" do
     get transactions_url
     assert_response :success
