@@ -31,6 +31,16 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "unknown transaction filters never silently return the whole ledger" do
+    [ { transaction_type: "unknown" }, { cleared_status: "unclear" }, { sources: %w[csv unknown] } ].each do |criteria|
+      get transactions_url(format: :json), params: criteria
+      assert_response :unprocessable_entity
+      assert_predicate response.parsed_body["filters"], :present?
+    end
+    get transactions_url(cleared_status: "unclear")
+    assert_response :success
+  end
+
   test "the summary refresh skips pagination" do
     Transaction::Page.stub(:new, ->(*) { flunk "summary paginated" }) do
       get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transaction_search_summary" }

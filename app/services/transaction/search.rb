@@ -18,6 +18,11 @@ class Transaction::Search
 
   # Sources stay attached to the originals after a merge. Project their
   # result ID inside the subquery so only the visible row is paginated.
+  def self.sourced_ids(user, sources)
+    user.transactions.where(id: sources.select(:transaction_id))
+      .select("COALESCE(transactions.merged_into_id, transactions.id)")
+  end
+
   # A wallet row stores no description; its counterparty is the address the
   # importer writes into the ledger description.
   def self.source_matches(user, pattern)
@@ -30,8 +35,7 @@ class Transaction::Search
       .where("counterparty ILIKE ?", pattern)
 
     sources = TransactionSource.where(sourceable: [ simplefin, lunchflow, csv, blockchain ])
-    user.transactions.where(id: sources.select(:transaction_id))
-      .select("COALESCE(transactions.merged_into_id, transactions.id)")
+    sourced_ids(user, sources)
   end
   private_class_method :source_matches
 end

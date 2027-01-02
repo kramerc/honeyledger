@@ -8,15 +8,25 @@
               aria-label="Remove text filter <%= @search_params[:q] %>"><%= @search_params[:q] %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
     <% if @date_filter.label %>
-      <button type="submit" class="button button--small" data-remove="period from_date to_date"
+      <button type="button" class="button button--small" data-action="transactions--search#remove" data-name="dates"
               aria-label="Remove date filter <%= @date_filter.label %>"><%= @date_filter.label %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
+    <% { transaction_type: Transaction::AttributeFilter::LABELS, cleared_status: Transaction::AttributeFilter::STATUSES,
+         sources: Transaction::AttributeFilter::SOURCES }.each do |name, labels| %>
+      <% Array.wrap(@search_params[name]).each do |value| %>
+        <% label = labels.fetch(value) { "Invalid #{name.to_s.humanize.downcase}" } %>
+        <button type="button" class="button button--small" data-action="transactions--search#remove"
+                data-name="<%= name %>" data-value="<%= value %>" aria-label="Remove <%= label %> filter">
+          <%= label %> <%= lucide_icon "x", size: 16 %>
+        </button>
+      <% end %>
+    <% end %>
     <% if @amount_filter.label %>
-      <button type="submit" class="button button--small" data-remove="exact_amount min_amount max_amount"
+      <button type="button" data-action="transactions--search#remove" class="button button--small" data-name="amounts"
               aria-label="Remove amount filter <%= @amount_filter.label %>"><%= @amount_filter.label %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
     <% if @search_params[:currency] %>
-      <button type="submit" class="button button--small" data-remove="currency"
+      <button type="button" data-action="transactions--search#remove" class="button button--small" data-name="currency" data-value="<%= @search_params[:currency] %>"
               aria-label="Remove currency filter <%= @search_params[:currency] %>"><%= @search_params[:currency] %> <%= lucide_icon "x", size: 16 %></button>
     <% end %>
     <% if @search_params.any? %>

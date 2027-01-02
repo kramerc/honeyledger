@@ -2,7 +2,7 @@
       method: :get, role: "search", class: "list-filter transaction-filters", html: { novalidate: true },
       data: { controller: "disclosure", disclosure_open_class: "filters-open",
               turbo_frame: "transactions", turbo_action: "advance",
-              action: "submit->transactions--search#submit" } do %>
+              action: "submit->transactions--search#submit turbo:submit-start->transactions--search#started turbo:submit-end->transactions--search#finished" } do %>
   <%= hidden_field_tag :show_excluded, 1 if @show_excluded %>
   <%= search_field_tag :q, @search_params[:q], placeholder: "Search transactions", aria: { label: "Search transactions" },
         autocomplete: "off", data: { transactions__search_target: "input",
@@ -37,6 +37,20 @@
       <%= select_tag :currency, options_for_select(Currency.order(:code).pluck(:code), @search_params[:currency]),
             include_blank: "Any", class: "table-select" %>
     </label>
+    <label>Transaction type
+      <%= select_tag :transaction_type, options_for_select(Transaction::AttributeFilter::LABELS.invert, @search_params[:transaction_type]),
+            include_blank: "Any type", class: "table-select" %>
+    </label>
+    <label>Cleared status
+      <%= select_tag :cleared_status, options_for_select(Transaction::AttributeFilter::STATUSES.invert, @search_params[:cleared_status]),
+            include_blank: "Any status", class: "table-select" %>
+    </label>
+    <fieldset>
+      <legend>Source (any selected)</legend>
+      <% Transaction::AttributeFilter::SOURCES.each do |source, label| %>
+        <label><%= check_box_tag "sources[]", source, @search_params[:sources]&.include?(source), id: "source_#{source}" %> <%= label %></label>
+      <% end %>
+    </fieldset>
     <button type="submit" class="button button--primary" data-transactions--search-target="apply">Apply filters</button>
   </div>
   <div class="active-filters" data-transactions--search-target="active" aria-live="polite"></div>
