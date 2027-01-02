@@ -6,8 +6,8 @@ class SavedSearchesController < ApplicationController
   end
 
   def show
-    if @saved_search.stale?
-      redirect_to saved_searches_path, alert: "This search cannot be opened because its account is no longer available."
+    if (missing = @saved_search.missing_reference)
+      redirect_to saved_searches_path, alert: "This search cannot be opened because its #{missing} is no longer available."
     elsif (account_id = @saved_search.criteria["account_id"])
       redirect_to account_transactions_path(account_id, @saved_search.search_params)
     else

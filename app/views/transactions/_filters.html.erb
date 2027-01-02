@@ -23,6 +23,26 @@
     <label>End date
       <%= date_field_tag :to_date, @search_params[:to_date], data: { action: "input->transactions--search#customDates" } %>
     </label>
+    <div class="filter-choices">
+      <% Transaction::ReferenceFilter::LABELS.each do |key, label| %>
+        <fieldset data-filter-name="<%= key %>">
+          <legend><%= label %></legend>
+          <input type="search" placeholder="Find…" aria-label="Find <%= label.downcase %> options"
+                 data-action="input->transactions--search#findOptions">
+          <div>
+            <% if key == :category_ids %>
+              <label><%= check_box_tag "category_ids[]", Transaction::ReferenceFilter::UNCATEGORIZED, false, id: nil %> Uncategorized</label>
+            <% end %>
+            <% (key == :category_ids ? @categories : @filter_accounts).each do |record| %>
+              <label>
+                <%= check_box_tag "#{key}[]", record.id, false, id: nil %>
+                <%= record.name %><%= " (#{record.kind})" if record.is_a?(Account) %>
+              </label>
+            <% end %>
+          </div>
+        </fieldset>
+      <% end %>
+    </div>
     <button type="submit" class="button button--primary" data-transactions--search-target="apply">Apply filters</button>
   </div>
   <div class="active-filters" data-transactions--search-target="active" aria-live="polite"></div>

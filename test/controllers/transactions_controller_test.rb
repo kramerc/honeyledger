@@ -12,6 +12,24 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "account and category choices intersect the account page, dates, text and visibility" do
+    @transaction.dup.update!(src_account: accounts(:linked_asset))
+    @transaction.dup.update!(category: nil)
+    @transaction.dup.update!(transacted_at: 2.months.ago)
+    @transaction.dup.update!(description: "Other")
+    @transaction.dup.update!(excluded_at: Time.current)
+    criteria = { q: "Grocery", from_date: 1.week.ago.to_date, account_ids: [ accounts(:expense_account).id ],
+      from_account_ids: [ accounts(:linked_asset).id, accounts(:asset_account).id ], to_account_ids: [ accounts(:expense_account).id ],
+      category_ids: [ categories(:one).id ] }
+    get account_transactions_url(accounts(:asset_account), format: :json, **criteria)
+    assert_equal [ @transaction.id ], response.parsed_body.pluck("id")
+
+    get transactions_url(**criteria), headers: { "Turbo-Frame" => "transactions" }
+    assert_response :success
+    get transactions_url(category_ids: [ categories(:two).id ], account_ids: [ accounts(:two).id ])
+    assert_response :success
+  end
+
   test "the summary refresh skips pagination" do
     Transaction::Page.stub(:new, ->(*) { flunk "summary paginated" }) do
       get transactions_url(q: "Grocery"), headers: { "Turbo-Frame" => "transaction_search_summary" }

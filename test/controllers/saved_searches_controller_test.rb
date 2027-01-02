@@ -35,6 +35,35 @@ class SavedSearchesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "all account sides and category alternatives round trip on an account page" do
+    account = accounts(:asset_account)
+    category = @user.categories.create!(name: "Travel")
+    criteria = { account_ids: [ account.id, accounts(:one).id ], from_account_ids: [ account.id ],
+      to_account_ids: [ accounts(:expense_account).id ], category_ids: [ categories(:one).id, category.id, "uncategorized" ] }
+    post saved_searches_path, params: criteria.merge(account_id: account.id, saved_search: { search_name: "Choices" })
+    assert_redirected_to saved_searches_path
+    search = @user.saved_searches.find_by!(search_name: "Choices")
+    get saved_search_path(search)
+    assert_redirected_to account_transactions_path(account, criteria)
+    category.destroy!
+    get saved_search_path(search)
+    assert_redirected_to saved_searches_path
+    assert flash[:alert].present?
+  end
+
+  test "foreign references cannot be saved or reopened, including alongside uncategorized" do
+    [ { category_ids: [ "uncategorized", categories(:two).id ] }, { to_account_ids: [ accounts(:two).id ] } ].each do |criteria|
+      assert_no_difference "SavedSearch.count" do
+        post saved_searches_path, params: criteria.merge(saved_search: { search_name: "Other" })
+        assert_response :unprocessable_entity
+      end
+      @search.update_column(:criteria, criteria)
+      get saved_search_path(@search)
+      assert_redirected_to saved_searches_path
+      assert flash[:alert].present?
+    end
+  end
+
   test "rename changes only the name and deletion removes the search" do
     get saved_searches_path
     assert_response :success

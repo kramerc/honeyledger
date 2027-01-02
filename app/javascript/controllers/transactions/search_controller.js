@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { normalizeSearchText } from "search_text"
 
 const dateNames = ["period", "from_date", "to_date"]
 const filterNames = ["q", ...dateNames]
@@ -10,6 +11,7 @@ export default class extends Controller {
     // A history snapshot can contain the text typed just before navigation.
     const applied = this.applied
     for (const name of filterNames) this.fields[name].value = applied[name] || ""
+    this.restoreChoices(applied)
     this.loaded()
   }
 
@@ -25,6 +27,25 @@ export default class extends Controller {
     return JSON.parse(this.conditionsTarget.dataset.params)
   }
 
+  get groups() {
+    return this.inputTarget.form.querySelectorAll("[data-filter-name]")
+  }
+
+  restoreChoices(values) {
+    for (const group of this.groups) {
+      const ids = values[group.dataset.filterName] || []
+      for (const box of group.querySelectorAll("[type=checkbox]")) box.checked = ids.includes(box.value)
+    }
+  }
+
+  findOptions({ target }) {
+    const words = normalizeSearchText(target.value).split(" ")
+    for (const option of target.closest("fieldset").querySelectorAll("label")) {
+      const name = normalizeSearchText(option.textContent)
+      option.hidden = !words.every(word => name.includes(word))
+    }
+  }
+
   choosePeriod() {
     this.fields.from_date.value = ""
     this.fields.to_date.value = ""
@@ -34,18 +55,16 @@ export default class extends Controller {
     this.fields.period.value = ""
   }
 
-  clearDates() {
-    this.choosePeriod()
-    this.customDates()
-    // The button just pressed goes away with the filter it removes.
-    this.filtersTarget.focus()
-    this.inputTarget.form.requestSubmit(this.applyTarget)
-  }
-
   clearAll(event) {
     event.preventDefault()
     this.choosePeriod()
     this.customDates()
+    this.restoreChoices({})
+    for (const group of this.groups) {
+      const target = group.querySelector("[type=search]")
+      target.value = ""
+      this.findOptions({ target })
+    }
     this.inputTarget.value = ""
     this.inputTarget.focus()
     this.inputTarget.form.requestSubmit(this.applyTarget)
@@ -84,13 +103,24 @@ export default class extends Controller {
     this.inputTarget.form.requestSubmit()
   }
 
-  // Only Apply filters sends the date fields. The form skips the browser's own
-  // validation, so a half-typed date can't block a text search, and checks the
-  // fields here instead.
+  // Chip removal changes only that condition, even with unfinished panel edits.
   submit(event) {
     this.stop()
-    this.applyingDates = event.submitter === this.applyTarget
-    if (this.applyingDates && !this.inputTarget.form.reportValidity()) event.preventDefault()
+    this.submitter = event.submitter
+    if (this.submitter === this.applyTarget && !this.inputTarget.form.reportValidity()) event.preventDefault()
+    if (this.submitter?.hasAttribute("data-clear-dates")) {
+      this.choosePeriod()
+      this.customDates()
+    }
+    if (this.submitter && this.submitter !== this.applyTarget) this.filtersTarget.focus()
+  }
+
+  replaceChoices(data, values) {
+    for (const group of this.groups) {
+      const name = group.dataset.filterName
+      data.delete(name + "[]")
+      for (const id of values[name] || []) data.append(name + "[]", id)
+    }
   }
 
   // Use the applied query, not a pending keystroke, for the composer,
@@ -100,10 +130,15 @@ export default class extends Controller {
     const data = event.formData
     const criteria = event.target.dataset.searchCriteria
     if (criteria) {
-      const applied = new URLSearchParams(location.search)
+      const applied = this.applied
+      applied.show_excluded = new URLSearchParams(location.search).get("show_excluded")
       for (const name of criteria.split(" ")) {
-        if (applied.get(name)) data.set(name, applied.get(name))
-        else data.delete(name)
+        data.delete(name)
+        data.delete(name + "[]")
+        const value = applied[name]
+        if (Array.isArray(value)) {
+          for (const id of value) data.append(name + "[]", id)
+        } else if (value) data.set(name, value)
       }
       return
     }
@@ -111,8 +146,23 @@ export default class extends Controller {
     const values = { ...this.applied }
     if (event.target === this.inputTarget.form) {
       values.q = this.inputTarget.value.trim()
-      if (this.applyingDates) for (const name of dateNames) values[name] = data.get(name)
+      if (this.submitter === this.applyTarget) {
+        for (const name of dateNames) values[name] = data.get(name)
+        for (const group of this.groups) {
+          const name = group.dataset.filterName
+          values[name] = data.getAll(name + "[]")
+        }
+      } else if (this.submitter?.dataset.filter) {
+        const { filter, id } = this.submitter.dataset
+        values[filter] = values[filter].filter(value => value !== id)
+        for (const box of this.inputTarget.form.querySelectorAll(`[name="${filter}[]"]`)) {
+          if (box.value === id) box.checked = false
+        }
+      } else if (this.submitter?.hasAttribute("data-clear-dates")) {
+        for (const name of dateNames) delete values[name]
+      }
     }
+    this.replaceChoices(data, values)
     for (const name of filterNames) {
       if (values[name]) data.set(name, values[name])
       else data.delete(name)
@@ -149,6 +199,7 @@ export default class extends Controller {
       if (applied[name]) url.searchParams.set(name, applied[name])
       else url.searchParams.delete(name)
     }
+    this.replaceChoices(url.searchParams, applied)
     this.toggleTarget.href = url
   }
 }
